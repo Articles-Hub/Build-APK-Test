@@ -22,7 +22,7 @@ final class HighlightController {
     private final LineNumberEditText ed;
     private final Handler h = new Handler(Looper.getMainLooper());
     private final ExecutorService ex = Executors.newSingleThreadExecutor();
-    private final ArrayList<Object> applied = new ArrayList<>();
+    private final ArrayList<ForegroundColorSpan> applied = new ArrayList<>();
 
     private Lang lang;
     private boolean enabled = true;
@@ -66,29 +66,30 @@ final class HighlightController {
     static int[] palette(boolean dark) {
         int[] p = new int[12];
         if (dark) {
-            p[Lexer.KW] = 0xFFCC7832;
-            p[Lexer.STR] = 0xFF6A8759;
-            p[Lexer.COM] = 0xFF808080;
-            p[Lexer.NUM] = 0xFF6897BB;
-            p[Lexer.TAG] = 0xFFE8BF6A;
-            p[Lexer.ATTR] = 0xFF9876AA;
-            p[Lexer.META] = 0xFFBBB529;
-            p[Lexer.HEAD] = 0xFFFFC66D;
-            p[Lexer.TYPE] = 0xFF20999D;
-            p[Lexer.ADD] = 0xFF5FB760;
-            p[Lexer.DEL] = 0xFFFF6B68;
+            // Màu dễ đọc trên nền #1E1E1E / đen tuyền (độ tương phản >= 4.5:1).
+            p[Lexer.KW] = 0xFF569CD6;
+            p[Lexer.STR] = 0xFFCE9178;
+            p[Lexer.COM] = 0xFF6A9955;
+            p[Lexer.NUM] = 0xFFB5CEA8;
+            p[Lexer.TAG] = 0xFF569CD6;
+            p[Lexer.ATTR] = 0xFF9CDCFE;
+            p[Lexer.META] = 0xFFC586C0;
+            p[Lexer.HEAD] = 0xFF4FC1FF;
+            p[Lexer.TYPE] = 0xFF4EC9B0;
+            p[Lexer.ADD] = 0xFF6FCF6F;
+            p[Lexer.DEL] = 0xFFF48771;
         } else {
-            p[Lexer.KW] = 0xFF0033B3;
-            p[Lexer.STR] = 0xFF067D17;
-            p[Lexer.COM] = 0xFF7F7F7F;
-            p[Lexer.NUM] = 0xFF1750EB;
-            p[Lexer.TAG] = 0xFF871094;
-            p[Lexer.ATTR] = 0xFF7A5C00;
-            p[Lexer.META] = 0xFF9E880D;
-            p[Lexer.HEAD] = 0xFFB8004A;
-            p[Lexer.TYPE] = 0xFF00627A;
-            p[Lexer.ADD] = 0xFF1B7F1B;
-            p[Lexer.DEL] = 0xFFC62828;
+            p[Lexer.KW] = 0xFF0000FF;
+            p[Lexer.STR] = 0xFFA31515;
+            p[Lexer.COM] = 0xFF007A00;
+            p[Lexer.NUM] = 0xFF098658;
+            p[Lexer.TAG] = 0xFF800000;
+            p[Lexer.ATTR] = 0xFFC50000;
+            p[Lexer.META] = 0xFFAF00DB;
+            p[Lexer.HEAD] = 0xFF0451A5;
+            p[Lexer.TYPE] = 0xFF267F99;
+            p[Lexer.ADD] = 0xFF098658;
+            p[Lexer.DEL] = 0xFFA31515;
         }
         return p;
     }
@@ -144,9 +145,19 @@ final class HighlightController {
 
     private void removeApplied() {
         Editable e = ed.getText();
-        for (Object o : applied) e.removeSpan(o);
+        for (ForegroundColorSpan o : applied) e.removeSpan(o);
         applied.clear();
     }
+
+    // Mảng dùng lại giữa các lần áp dụng để không cấp phát liên tục khi cuộn.
+    private int[] exS = new int[256];
+    private int[] exE = new int[256];
+    private int[] exC = new int[256];
+    private int[] wnS = new int[256];
+    private int[] wnE = new int[256];
+    private int[] wnC = new int[256];
+    private boolean[] keepFlags = new boolean[256];
+    private boolean[] addFlags = new boolean[256];
 
     private void applyWindow() {
         Layout lay = ed.getLayout();
@@ -165,8 +176,6 @@ final class HighlightController {
         int from = lay.getLineStart(firstLine);
         int to = Math.min(len, lay.getLineEnd(lastLine));
 
-        removeApplied();
-
         int n = t.count();
         int lo = 0;
         int hi = n;
@@ -175,17 +184,59 @@ final class HighlightController {
             if (t.a[mid * 3 + 1] > from) hi = mid;
             else lo = mid + 1;
         }
+
+        // Các token cần có trong cửa sổ nhìn thấy.
+        int wn = 0;
         for (int k = lo; k < n; k++) {
             int s = t.a[k * 3];
             int en = t.a[k * 3 + 1];
-            if (s >= to) break;
-            if (en > len) break;
+            if (s >= to || en > len) break;
             int color = palette[t.a[k * 3 + 2]];
             if (color == 0) continue;
-            ForegroundColorSpan span = new ForegroundColorSpan(color);
-            e.setSpan(span, s, en, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-            applied.add(span);
+            if (wn == wnS.length) {
+                wnS = java.util.Arrays.copyOf(wnS, wn * 2);
+                wnE = java.util.Arrays.copyOf(wnE, wn * 2);
+                wnC = java.util.Arrays.copyOf(wnC, wn * 2);
+            }
+            wnS[wn] = s;
+            wnE[wn] = en;
+            wnC[wn] = color;
+            wn++;
         }
+
+        // Các span đang gắn (vị trí hiện tại đã tự xê dịch theo chữ vừa gõ).
+        int exN = applied.size();
+        if (exN > exS.length) {
+            int cap = Math.max(exN, exS.length * 2);
+            exS = new int[cap];
+            exE = new int[cap];
+            exC = new int[cap];
+        }
+        for (int i = 0; i < exN; i++) {
+            ForegroundColorSpan sp = applied.get(i);
+            exS[i] = e.getSpanStart(sp);
+            exE[i] = e.getSpanEnd(sp);
+            exC[i] = sp.getForegroundColor();
+        }
+        if (exN > keepFlags.length) keepFlags = new boolean[Math.max(exN, keepFlags.length * 2)];
+        if (wn > addFlags.length) addFlags = new boolean[Math.max(wn, addFlags.length * 2)];
+
+        SpanDiff.diff(exS, exE, exC, exN, wnS, wnE, wnC, wn, keepFlags, addFlags);
+
+        ArrayList<ForegroundColorSpan> next = new ArrayList<>(wn + 16);
+        for (int i = 0; i < exN; i++) {
+            ForegroundColorSpan sp = applied.get(i);
+            if (keepFlags[i]) next.add(sp);
+            else e.removeSpan(sp);
+        }
+        for (int j = 0; j < wn; j++) {
+            if (!addFlags[j]) continue;
+            ForegroundColorSpan span = new ForegroundColorSpan(wnC[j]);
+            e.setSpan(span, wnS[j], wnE[j], Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            next.add(span);
+        }
+        applied.clear();
+        applied.addAll(next);
     }
 
     /** Màu cho các thành phần khác (ví dụ cột số dòng) dựa theo giao diện. */

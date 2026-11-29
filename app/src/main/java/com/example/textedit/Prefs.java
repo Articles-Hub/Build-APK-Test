@@ -40,6 +40,14 @@ final class Prefs {
     static final String RESTORE = "restore_tabs";
     static final String ROOT = "root_enabled";
     static final String RECENT = "recent_files";
+    static final String ACCESSORY = "accessory_bar";    // thanh Mini Bar ký hiệu
+    static final String ACTIONS = "action_row";         // hàng nút thao tác (Mở, Dán, Sao chép...)
+    static final String STATUSBAR = "status_bar";       // thanh trạng thái dưới đáy
+    static final String CUR_LINE = "highlight_line";    // tô nền dòng đang đặt con trỏ
+    static final String LAST_DIR = "last_dir";          // thư mục cuối cùng của trình duyệt file
+
+    static final int DEFAULT_FONT_SIZE = 14;
+    static final int DEFAULT_SPACING = 12;              // 1.2x
 
     private Prefs() { }
 
@@ -72,9 +80,9 @@ final class Prefs {
         return "amoled".equals(get(c).getString(THEME, "system"));
     }
 
-    /** Gọi trước super.onCreate để áp dụng giao diện sáng/tối. */
+    /** Gọi trước super.onCreate để áp dụng giao diện sáng/tối/đen tuyền (thanh trên #2B3A42, nhấn xanh ngọc). */
     static void applyTheme(Activity a) {
-        a.setTheme(isDark(a) ? android.R.style.Theme_Material : android.R.style.Theme_Material_Light_DarkActionBar);
+        a.setTheme(isBlack(a) ? R.style.AppBlack : isDark(a) ? R.style.AppDark : R.style.AppLight);
     }
 
     static int defaultTextColor(Context c) {

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sáng: thanh trên tối #2B3A42, nhấn xanh ngọc -->
+    <style name="AppLight" parent="android:Theme.Material.Light.DarkActionBar">
+        <item name="android:colorPrimary">#2B3A42</item>
+        <item name="android:colorPrimaryDark">#1F2A30</item>
+        <item name="android:colorAccent">#009688</item>
+    </style>
+
+    <!-- Tối: nền #1E1E1E, thanh trên #2B3A42 -->
+    <style name="AppDark" parent="android:Theme.Material">
+        <item name="android:colorPrimary">#2B3A42</item>
+        <item name="android:colorPrimaryDark">#1F2A30</item>
+        <item name="android:colorAccent">#009688</item>
+        <item name="android:windowBackground">#1E1E1E</item>
+    </style>
+
+    <!-- Đen tuyền (AMOLED) -->
+    <style name="AppBlack" parent="android:Theme.Material">
+        <item name="android:colorPrimary">#000000</item>
+        <item name="android:colorPrimaryDark">#000000</item>
+        <item name="android:colorAccent">#009688</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
+</resources>

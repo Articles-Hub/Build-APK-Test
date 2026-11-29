@@ -60,7 +60,7 @@
     <string name="run_stdin">Dữ liệu nhập cho chương trình (stdin, có thể bỏ trống)</string>
     <string name="running">Đang chạy…</string>
     <string name="compiler_consent">Mã nguồn của bạn sẽ được gửi tới máy chủ biên dịch này để chạy:\n\n%1$s\n\nTiếp tục? Bạn có thể đổi máy chủ trong Cài đặt.</string>
-    <string name="save_where_device">Thiết bị này / đám mây (Drive, Dropbox, OneDrive)</string>
+    <string name="save_where_device">Bộ nhớ máy</string>
     <string name="save_where_remote">Máy chủ (FTP/SFTP) hoặc kho Git</string>
     <string name="save_where_root">File hệ thống (root)</string>
     <string name="file_name">Tên file</string>
@@ -96,7 +96,6 @@
     <string name="set_background">Hình nền</string>
     <string name="set_overlay">Độ đậm nền sau chữ</string>
     <string name="set_language">Ngôn ngữ</string>
-    <string name="set_toolbar">Thanh công cụ mini</string>
     <string name="set_wrap">Cắt dòng</string>
     <string name="set_line_numbers">Số dòng</string>
     <string name="set_highlight">Tô màu cú pháp</string>
@@ -170,4 +169,27 @@
     <string name="done">Xong</string>
     <string name="slider_sample">Chữ mẫu: Xin chào thế giới 0123456789 The quick brown fox</string>
     <string name="slider_sample_lines">Dòng chữ thứ nhất\nDòng chữ thứ hai\nDòng chữ thứ ba</string>
+    <string name="drawer_system_picker">Trình chọn file của hệ thống (đám mây, app khác)</string>
+    <string name="save_where_system">Trình chọn file của hệ thống (Drive, Dropbox, OneDrive)</string>
+    <string name="grant">Cho phép</string>
+    <string name="use_system_picker">Dùng trình chọn của hệ thống</string>
+    <string name="storage_perm_title">Truy cập bộ nhớ</string>
+    <string name="storage_perm_msg">Để duyệt và lưu file bằng trình duyệt file của app, hãy cho phép TextEdit truy cập tệp trên máy. Bạn cũng có thể dùng trình chọn file của hệ thống.</string>
+    <string name="storage_perm_denied">Chưa được cấp quyền truy cập bộ nhớ</string>
+    <string name="fb_open_title">Mở file</string>
+    <string name="fb_save_title">Lưu thành</string>
+    <string name="fb_empty">Thư mục này trống</string>
+    <string name="fb_unreadable">Không mở được thư mục này</string>
+    <string name="fb_open_n">Mở (%1$d)</string>
+    <string name="fb_overwrite_title">Ghi đè file?</string>
+    <string name="fb_overwrite_msg">%1$s đã tồn tại. Ghi đè?</string>
+    <string name="fb_overwrite">Ghi đè</string>
+    <string name="fb_bad_name">Tên file không hợp lệ</string>
+    <string name="fb_not_writable">Không ghi được vào thư mục này</string>
+    <string name="fb_new_folder">Thư mục mới</string>
+    <string name="fb_folder_name">Tên thư mục</string>
+    <string name="set_accessory">Thanh ký hiệu (Mini Bar)</string>
+    <string name="set_action_row">Hàng nút thao tác (Mở, Dán, Sao chép...)</string>
+    <string name="set_status_bar">Thanh trạng thái (dòng, cột, bảng mã)</string>
+    <string name="set_cur_line">Tô nền dòng hiện tại</string>
 </resources>

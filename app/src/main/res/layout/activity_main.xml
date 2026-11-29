@@ -227,6 +227,23 @@
             android:layout_height="wrap_content"
             android:orientation="horizontal" />
     </HorizontalScrollView>
+
+    <!-- Mini Bar: 24 ký hiệu lập trình, ghim ngay trên bàn phím ảo -->
+    <HorizontalScrollView
+        android:id="@+id/mini_bar_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:elevation="4dp"
+        android:overScrollMode="never"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/mini_bar_container"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
     </LinearLayout>
 
     <ScrollView

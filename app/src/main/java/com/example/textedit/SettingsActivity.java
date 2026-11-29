@@ -108,13 +108,13 @@ public class SettingsActivity extends Activity {
         section(R.string.grp_appearance);
         row(R.string.set_theme, themeName(), 0, v -> pickTheme());
         row(R.string.set_font, fontName(), 0, v -> pickFont());
-        slider(R.string.set_font_size, Prefs.FONT_SIZE, 8, 36, 1, 15, new Fmt() {
+        slider(R.string.set_font_size, Prefs.FONT_SIZE, 8, 36, 1, Prefs.DEFAULT_FONT_SIZE, new Fmt() {
             @Override
             public String format(int v) {
                 return v + " sp";
             }
         }, PREVIEW_FONT);
-        slider(R.string.set_line_spacing, Prefs.LINE_SPACING, 10, 20, 1, 10, new Fmt() {
+        slider(R.string.set_line_spacing, Prefs.LINE_SPACING, 10, 20, 1, Prefs.DEFAULT_SPACING, new Fmt() {
             @Override
             public String format(int v) {
                 return String.format(Locale.US, "%.1fx", v / 10f);
@@ -136,7 +136,10 @@ public class SettingsActivity extends Activity {
 
         // ----- Trình soạn thảo -----
         section(R.string.grp_editor);
-        toggle(R.string.set_toolbar, Prefs.TOOLBAR, true);
+        toggle(R.string.set_accessory, Prefs.ACCESSORY, true);
+        toggle(R.string.set_action_row, Prefs.ACTIONS, false);
+        toggle(R.string.set_status_bar, Prefs.STATUSBAR, false);
+        toggle(R.string.set_cur_line, Prefs.CUR_LINE, true);
         toggle(R.string.set_wrap, Prefs.WRAP, true);
         toggle(R.string.set_line_numbers, Prefs.LINES, false);
         toggle(R.string.set_highlight, Prefs.HIGHLIGHT, true);
@@ -174,7 +177,7 @@ public class SettingsActivity extends Activity {
         t.setAllCaps(true);
         t.setTypeface(Typeface.DEFAULT_BOLD);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        t.setTextColor(0xFF1E88E5);
+        t.setTextColor(0xFF009688); // xanh ngọc như tiêu đề nhóm trong PreferenceScreen
         t.setPadding(dp(16), dp(22), dp(16), dp(6));
         list.addView(t);
     }
@@ -251,7 +254,7 @@ public class SettingsActivity extends Activity {
         final TextView sample = new TextView(this);
         if (previewMode != PREVIEW_NONE) {
             sample.setTypeface(previewTypeface());
-            sample.setTextSize(TypedValue.COMPLEX_UNIT_SP, p.getInt(Prefs.FONT_SIZE, 15));
+            sample.setTextSize(TypedValue.COMPLEX_UNIT_SP, p.getInt(Prefs.FONT_SIZE, Prefs.DEFAULT_FONT_SIZE));
             sample.setPadding(dp(8), dp(16), dp(8), dp(8));
             LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -291,7 +294,7 @@ public class SettingsActivity extends Activity {
         switch (mode) {
             case PREVIEW_FONT:
                 sample.setTextSize(TypedValue.COMPLEX_UNIT_SP, v);
-                sample.setLineSpacing(0f, clamp(p.getInt(Prefs.LINE_SPACING, 10), 10, 20) / 10f);
+                sample.setLineSpacing(0f, clamp(p.getInt(Prefs.LINE_SPACING, Prefs.DEFAULT_SPACING), 10, 20) / 10f);
                 sample.setText(R.string.slider_sample);
                 break;
             case PREVIEW_SPACING:

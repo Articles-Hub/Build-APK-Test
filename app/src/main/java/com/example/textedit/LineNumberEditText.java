@@ -4,6 +4,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.os.Build;
 import android.os.SystemClock;
 import android.text.Layout;
 import android.text.TextUtils;
@@ -33,6 +34,7 @@ public class LineNumberEditText extends EditText {
     private Listener listener;
 
     // Thanh cuộn nhanh (kéo nút bên mép phải để trượt hết file)
+    private static final int THUMB_COLOR = 0x009688; // xanh ngọc
     private boolean fastScroll = true;
     private boolean draggingThumb;
     private float dragOffset;
@@ -44,10 +46,13 @@ public class LineNumberEditText extends EditText {
     private boolean showWhitespace;
     private Paint wsPaint;
 
-    private int[] starts = new int[1024];
-    private int lineCount = 1;
-    private boolean idxDirty = true;
+    private final LineIndex index = new LineIndex();
     private char[] buf = new char[0];
+
+    // Nền dòng đang đặt con trỏ
+    private boolean highlightLine = true;
+    private int currentLineColor = 0x14FFFFFF;
+    private Paint linePaint;
 
     public LineNumberEditText(Context c) {
         super(c);
@@ -72,6 +77,24 @@ public class LineNumberEditText extends EditText {
         setVerticalScrollBarEnabled(false); // đã có thanh cuộn nhanh riêng
         bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         wsPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        linePaint = new Paint();
+
+        // Bớt việc cho bộ dàn chữ và hệ thống mỗi khi gõ: không tách từ "chất lượng cao", không nối từ,
+        // không phân tích văn bản để gợi ý khi chọn, không để dịch vụ tự điền quét ô soạn thảo.
+        if (Build.VERSION.SDK_INT >= 23) {
+            setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
+            setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
+        }
+        if (Build.VERSION.SDK_INT >= 26) {
+            setImportantForAutofill(IMPORTANT_FOR_AUTOFILL_NO);
+            setTextClassifier(android.view.textclassifier.TextClassifier.NO_OP);
+        }
+    }
+
+    void setHighlightCurrentLine(boolean on, int color) {
+        highlightLine = on;
+        currentLineColor = color;
+        invalidate();
     }
 
     void setFastScrollEnabled(boolean on) {
@@ -116,50 +139,30 @@ public class LineNumberEditText extends EditText {
     // ---------- chỉ mục dòng ----------
 
     private void ensureIndex() {
-        if (!idxDirty) return;
+        if (!index.isDirty()) return;
         CharSequence t = getText();
         int n = t.length();
         if (buf.length < n) buf = new char[n + n / 4 + 16];
         TextUtils.getChars(t, 0, n, buf, 0);
-        int count = 1;
-        starts[0] = 0;
-        for (int i = 0; i < n; i++) {
-            if (buf[i] == '\n') {
-                if (count >= starts.length) {
-                    int[] bigger = new int[starts.length * 2];
-                    System.arraycopy(starts, 0, bigger, 0, count);
-                    starts = bigger;
-                }
-                starts[count++] = i + 1;
-            }
-        }
-        lineCount = count;
-        idxDirty = false;
+        index.rebuild(buf, n);
     }
 
     /** Tổng số dòng thật (tính theo ký tự xuống dòng). */
     int totalLines() {
         ensureIndex();
-        return lineCount;
+        return index.count();
     }
 
     /** Chỉ số dòng (từ 0) chứa vị trí ký tự offset. */
     int lineOfOffset(int offset) {
         ensureIndex();
-        int lo = 0;
-        int hi = lineCount - 1;
-        while (lo < hi) {
-            int mid = (lo + hi + 1) >>> 1;
-            if (starts[mid] <= offset) lo = mid;
-            else hi = mid - 1;
-        }
-        return lo;
+        return index.lineOf(offset);
     }
 
     /** Vị trí ký tự đầu của dòng (từ 0); kẹp vào khoảng hợp lệ. */
     int offsetOfLine(int line) {
         ensureIndex();
-        return starts[Math.max(0, Math.min(line, lineCount - 1))];
+        return index.startOf(line);
     }
 
     // ---------- sự kiện ----------
@@ -167,7 +170,8 @@ public class LineNumberEditText extends EditText {
     @Override
     protected void onTextChanged(CharSequence text, int start, int before, int after) {
         super.onTextChanged(text, start, before, after);
-        idxDirty = true;
+        // Chỉ cập nhật phần bị đổi (không quét lại cả văn bản mỗi lần gõ).
+        index.change(text, start, before, after);
         if (showNumbers && paint != null) {
             int d = Math.max(2, String.valueOf(totalLines()).length());
             if (d != digits) {
@@ -215,9 +219,7 @@ public class LineNumberEditText extends EditText {
     }
 
     private float thumbHeight() {
-        float h = getHeight();
-        float content = h + maxScroll();
-        return Math.max(48 * density, Math.min(h, h * h / Math.max(1f, content)));
+        return Math.min(48 * density, getHeight());
     }
 
     private float thumbTop() {
@@ -279,13 +281,12 @@ public class LineNumberEditText extends EditText {
 
         int sx = getScrollX();
         int sy = getScrollY();
-        float w = (draggingThumb ? 10 : 5) * density;
+        float w = (draggingThumb ? 10 : 6) * density;
         float right = sx + getWidth() - 2 * density;
         float top = sy + thumbTop();
         thumbRect.set(right - w, top, right, top + thumbHeight());
-        int base = getCurrentTextColor() & 0x00FFFFFF;
         bubblePaint.setStyle(Paint.Style.FILL);
-        bubblePaint.setColor(((int) (alpha * (draggingThumb ? 190 : 120)) << 24) | base);
+        bubblePaint.setColor(((int) (alpha * (draggingThumb ? 255 : 210)) << 24) | THUMB_COLOR);
         canvas.drawRoundRect(thumbRect, w / 2, w / 2, bubblePaint);
 
         if (draggingThumb) {
@@ -352,6 +353,17 @@ public class LineNumberEditText extends EditText {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        Layout pre = getLayout();
+        if (highlightLine && pre != null && !draggingThumb) {
+            int sel = getSelectionStart();
+            if (sel >= 0 && sel == getSelectionEnd() && sel <= pre.getText().length()) {
+                int line = pre.getLineForOffset(sel);
+                int top = pre.getLineTop(line) + getExtendedPaddingTop();
+                int bottom = pre.getLineBottom(line) + getExtendedPaddingTop();
+                linePaint.setColor(currentLineColor);
+                canvas.drawRect(getScrollX(), top, getScrollX() + getWidth(), bottom, linePaint);
+            }
+        }
         super.onDraw(canvas);
         Layout layout = getLayout();
         if (layout == null) return;
@@ -388,12 +400,18 @@ public class LineNumberEditText extends EditText {
         int first = layout.getLineForVertical(sy);
         int last = layout.getLineForVertical(sy + getHeight());
 
+        int caret = getSelectionStart();
+        int caretLine = caret >= 0 && caret == getSelectionEnd() ? layout.getLineForOffset(Math.min(caret, text.length())) : -1;
+        int dim = (getCurrentTextColor() & 0x00FFFFFF) | 0x99000000;
+        int bright = getCurrentTextColor() | 0xFF000000;
+
         float x = sx + gutterWidth - 8 * density;
         int offsetY = getExtendedPaddingTop();
         for (int i = first; i <= last; i++) {
             int s = layout.getLineStart(i);
             boolean startsLogicalLine = s == 0 || text.charAt(s - 1) == '\n';
             if (startsLogicalLine) {
+                paint.setColor(i == caretLine ? bright : dim);
                 canvas.drawText(String.valueOf(lineOfOffset(s) + 1), x,
                         layout.getLineBaseline(i) + offsetY, paint);
             }

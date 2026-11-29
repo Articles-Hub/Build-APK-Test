@@ -1,0 +1,578 @@
+package com.example.textedit;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.Dialog;
+import android.content.Context;
+import android.graphics.Color;
+import android.graphics.PorterDuff;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.text.format.Formatter;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.AdapterView;
+import android.widget.BaseAdapter;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.File;
+import java.text.DateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Trình duyệt file riêng của app: thanh đường dẫn (breadcrumb), thư mục màu cam, file văn bản theo giao diện,
+ * chọn nhiều file bằng cách nhấn giữ, và chế độ "Lưu thành" có ô nhập tên file.
+ */
+final class FileBrowser {
+
+    interface OpenListener {
+        void onOpen(List<File> files);
+    }
+
+    interface SaveListener {
+        void onSave(File file);
+    }
+
+    private static final int TEAL = 0xFF009688;
+    private static final int FOLDER_ORANGE = 0xFFFFA726;
+
+    private static final class Entry {
+        File file;
+        String name;
+        boolean dir;
+        long size;
+        long modified;
+    }
+
+    static void showOpen(Activity a, File start, OpenListener l) {
+        new FileBrowser(a, false, start, null, l, null).show();
+    }
+
+    static void showSave(Activity a, File start, String name, SaveListener l) {
+        new FileBrowser(a, true, start, name, null, l).show();
+    }
+
+    private final Activity act;
+    private final boolean saveMode;
+    private final OpenListener openListener;
+    private final SaveListener saveListener;
+    private final String suggestedName;
+    private final Dialog dialog;
+
+    private final boolean dark;
+    private final boolean black;
+    private final int bg;
+    private final int fg;
+    private final int sub;
+    private final int headerBg;
+    private final int crumbBg;
+
+    private final ArrayList<Entry> entries = new ArrayList<>();
+    private final LinkedHashSet<String> selected = new LinkedHashSet<>();
+    private final DateFormat dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT);
+
+    private File dir;
+    private int loadToken;
+    private LinearLayout crumbRow;
+    private HorizontalScrollView crumbScroll;
+    private ListView listView;
+    private TextView emptyView;
+    private Button actionButton;
+    private EditText nameInput;
+    private BaseAdapter adapter;
+    private File start;
+
+    private FileBrowser(Activity a, boolean saveMode, File start, String name, OpenListener ol, SaveListener sl) {
+        this.act = a;
+        this.saveMode = saveMode;
+        this.openListener = ol;
+        this.saveListener = sl;
+        this.suggestedName = name == null ? "" : name;
+        this.start = start;
+        this.dark = Prefs.isDark(a);
+        this.black = Prefs.isBlack(a);
+        this.bg = black ? 0xFF000000 : dark ? 0xFF1E1E1E : 0xFFFFFFFF;
+        this.fg = dark ? 0xFFE0E0E0 : 0xFF212121;
+        this.sub = dark ? 0xFF9E9E9E : 0xFF757575;
+        this.headerBg = black ? 0xFF000000 : 0xFF2B3A42;
+        this.crumbBg = black ? 0xFF0D0D0D : dark ? 0xFF252526 : 0xFFECEFF1;
+        this.dialog = new Dialog(a, dark ? android.R.style.Theme_Material_NoActionBar
+                : android.R.style.Theme_Material_Light_NoActionBar);
+    }
+
+    private int dp(int v) {
+        return (int) (v * act.getResources().getDisplayMetrics().density);
+    }
+
+    private void show() {
+        LinearLayout root = new LinearLayout(act);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(bg);
+
+        // --- thanh tiêu đề ---
+        LinearLayout header = new LinearLayout(act);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setBackgroundColor(headerBg);
+        header.setPadding(dp(16), 0, dp(4), 0);
+        header.setElevation(dp(4));
+
+        TextView title = new TextView(act);
+        title.setText(saveMode ? R.string.fb_save_title : R.string.fb_open_title);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        header.addView(headerButton("📁", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                newFolder();
+            }
+        }));
+        header.addView(headerButton("✕", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+            }
+        }));
+        root.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+
+        // --- thanh đường dẫn ---
+        crumbScroll = new HorizontalScrollView(act);
+        crumbScroll.setHorizontalScrollBarEnabled(false);
+        crumbScroll.setBackgroundColor(crumbBg);
+        crumbRow = new LinearLayout(act);
+        crumbRow.setOrientation(LinearLayout.HORIZONTAL);
+        crumbRow.setGravity(Gravity.CENTER_VERTICAL);
+        crumbScroll.addView(crumbRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)));
+        root.addView(crumbScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
+
+        // --- danh sách ---
+        listView = new ListView(act);
+        listView.setDivider(null);
+        listView.setFastScrollEnabled(true);
+        adapter = new Adapter();
+        listView.setAdapter(adapter);
+        listView.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+            @Override
+            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
+                onTap(position);
+            }
+        });
+        listView.setOnItemLongClickListener(new AdapterView.OnItemLongClickListener() {
+            @Override
+            public boolean onItemLongClick(AdapterView<?> parent, View view, int position, long id) {
+                return onLongTap(position);
+            }
+        });
+
+        emptyView = new TextView(act);
+        emptyView.setTextColor(sub);
+        emptyView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        emptyView.setGravity(Gravity.CENTER);
+        emptyView.setPadding(dp(24), dp(48), dp(24), dp(24));
+        emptyView.setVisibility(View.GONE);
+
+        android.widget.FrameLayout body = new android.widget.FrameLayout(act);
+        body.addView(listView, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        body.addView(emptyView, new android.widget.FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP));
+        root.addView(body, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+
+        // --- thanh dưới ---
+        LinearLayout footer = new LinearLayout(act);
+        footer.setOrientation(LinearLayout.HORIZONTAL);
+        footer.setGravity(Gravity.CENTER_VERTICAL);
+        footer.setBackgroundColor(crumbBg);
+        footer.setPadding(dp(12), dp(4), dp(12), dp(4));
+        footer.setElevation(dp(4));
+
+        if (saveMode) {
+            nameInput = new EditText(act);
+            nameInput.setSingleLine(true);
+            nameInput.setHint(R.string.file_name);
+            nameInput.setText(suggestedName);
+            nameInput.setTextColor(fg);
+            nameInput.setHintTextColor(sub);
+            nameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            footer.addView(nameInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        } else {
+            View filler = new View(act);
+            footer.addView(filler, new LinearLayout.LayoutParams(0, 1, 1f));
+        }
+        actionButton = new Button(act);
+        actionButton.setAllCaps(false);
+        actionButton.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                onAction();
+            }
+        });
+        footer.addView(actionButton, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        root.addView(footer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        dialog.setContentView(root);
+        Window w = dialog.getWindow();
+        if (w != null) {
+            w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(bg));
+        }
+        dialog.setOnKeyListener(new Dialog.OnKeyListener() {
+            @Override
+            public boolean onKey(android.content.DialogInterface d, int keyCode, KeyEvent event) {
+                if (keyCode == KeyEvent.KEYCODE_BACK && event.getAction() == KeyEvent.ACTION_UP) {
+                    if (!selected.isEmpty()) {
+                        selected.clear();
+                        refreshAll();
+                    } else if (dir != null && dir.getParentFile() != null) {
+                        load(dir.getParentFile());
+                    } else {
+                        dialog.dismiss();
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
+        updateFooter();
+        dialog.show();
+
+        File first = start;
+        if (first == null || !first.isDirectory()) first = LocalFiles.primary();
+        load(first);
+    }
+
+    private TextView headerButton(String text, View.OnClickListener l) {
+        TextView t = new TextView(act);
+        t.setText(text);
+        t.setTextColor(Color.WHITE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        t.setGravity(Gravity.CENTER);
+        t.setMinimumWidth(dp(48));
+        t.setPadding(dp(8), dp(8), dp(8), dp(8));
+        TypedValue tv = new TypedValue();
+        if (act.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)) {
+            t.setBackgroundResource(tv.resourceId);
+        }
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    // ---------- tải thư mục ----------
+
+    private void load(final File d) {
+        final int token = ++loadToken;
+        Net.run(new Net.Task<ArrayList<Entry>>() {
+            @Override
+            public ArrayList<Entry> call() {
+                File[] fs = d.listFiles();
+                if (fs == null) return null;
+                ArrayList<Entry> out = new ArrayList<>(fs.length);
+                for (File f : fs) {
+                    Entry e = new Entry();
+                    e.file = f;
+                    e.name = f.getName();
+                    e.dir = f.isDirectory();
+                    if (!e.dir) {
+                        e.size = f.length();
+                        e.modified = f.lastModified();
+                    }
+                    out.add(e);
+                }
+                Collections.sort(out, new Comparator<Entry>() {
+                    @Override
+                    public int compare(Entry x, Entry y) {
+                        if (x.dir != y.dir) return x.dir ? -1 : 1;
+                        return x.name.compareToIgnoreCase(y.name);
+                    }
+                });
+                return out;
+            }
+        }, new Net.Done<ArrayList<Entry>>() {
+            @Override
+            public void done(ArrayList<Entry> list, Exception err) {
+                if (token != loadToken || !dialog.isShowing()) return;
+                if (list == null) {
+                    Toast.makeText(act, R.string.fb_unreadable, Toast.LENGTH_SHORT).show();
+                    if (dir == null) { // lần tải đầu tiên thất bại: vẫn hiện đường dẫn để người dùng đi lên
+                        dir = d;
+                        entries.clear();
+                        selected.clear();
+                        refreshAll();
+                    }
+                    return;
+                }
+                dir = d;
+                entries.clear();
+                entries.addAll(list);
+                selected.clear();
+                refreshAll();
+                listView.setSelection(0);
+            }
+        });
+    }
+
+    private void refreshAll() {
+        adapter.notifyDataSetChanged();
+        buildCrumbs();
+        updateFooter();
+        if (entries.isEmpty()) {
+            emptyView.setText(R.string.fb_empty);
+            emptyView.setVisibility(View.VISIBLE);
+        } else {
+            emptyView.setVisibility(View.GONE);
+        }
+    }
+
+    private void buildCrumbs() {
+        crumbRow.removeAllViews();
+        if (dir == null) return;
+        ArrayList<File> chain = new ArrayList<>();
+        for (File f = dir; f != null; f = f.getParentFile()) chain.add(0, f);
+        for (int i = 0; i < chain.size(); i++) {
+            final File f = chain.get(i);
+            boolean last = i == chain.size() - 1;
+            String label = f.getParentFile() == null ? "/" : f.getName();
+            TextView t = new TextView(act);
+            t.setText(i == 0 ? label : "›  " + label);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            t.setTextColor(last ? TEAL : fg);
+            t.setTypeface(last ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+            t.setSingleLine(true);
+            t.setPadding(dp(i == 0 ? 14 : 4), dp(10), dp(8), dp(10));
+            if (!last) {
+                t.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        load(f);
+                    }
+                });
+            }
+            crumbRow.addView(t);
+        }
+        crumbScroll.post(new Runnable() {
+            @Override
+            public void run() {
+                crumbScroll.fullScroll(View.FOCUS_RIGHT);
+            }
+        });
+    }
+
+    // ---------- thao tác ----------
+
+    private void onTap(int position) {
+        if (position < 0 || position >= entries.size()) return;
+        Entry e = entries.get(position);
+        if (!saveMode && !selected.isEmpty()) {
+            if (!e.dir) toggle(e);
+            return;
+        }
+        if (e.dir) {
+            load(e.file);
+        } else if (saveMode) {
+            nameInput.setText(e.name);
+            nameInput.setSelection(e.name.length());
+        } else {
+            ArrayList<File> one = new ArrayList<>();
+            one.add(e.file);
+            dialog.dismiss();
+            openListener.onOpen(one);
+        }
+    }
+
+    private boolean onLongTap(int position) {
+        if (saveMode || position < 0 || position >= entries.size()) return false;
+        Entry e = entries.get(position);
+        if (e.dir) return false;
+        toggle(e);
+        return true;
+    }
+
+    private void toggle(Entry e) {
+        String key = e.file.getAbsolutePath();
+        if (!selected.remove(key)) selected.add(key);
+        adapter.notifyDataSetChanged();
+        updateFooter();
+    }
+
+    private void updateFooter() {
+        if (saveMode) {
+            actionButton.setText(R.string.action_save);
+            actionButton.setVisibility(View.VISIBLE);
+        } else if (selected.isEmpty()) {
+            actionButton.setVisibility(View.GONE);
+        } else {
+            actionButton.setText(act.getString(R.string.fb_open_n, selected.size()));
+            actionButton.setVisibility(View.VISIBLE);
+        }
+    }
+
+    private void onAction() {
+        if (saveMode) {
+            String n = nameInput.getText().toString().trim();
+            if (n.isEmpty() || n.indexOf('/') >= 0) {
+                Toast.makeText(act, R.string.fb_bad_name, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (dir == null || !dir.canWrite()) {
+                Toast.makeText(act, R.string.fb_not_writable, Toast.LENGTH_LONG).show();
+                return;
+            }
+            final File f = new File(dir, n);
+            if (f.isDirectory()) {
+                Toast.makeText(act, R.string.fb_bad_name, Toast.LENGTH_SHORT).show();
+                return;
+            }
+            if (f.exists()) {
+                new AlertDialog.Builder(act)
+                        .setTitle(R.string.fb_overwrite_title)
+                        .setMessage(act.getString(R.string.fb_overwrite_msg, f.getName()))
+                        .setPositiveButton(R.string.fb_overwrite, new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface d, int w) {
+                                finishSave(f);
+                            }
+                        })
+                        .setNegativeButton(R.string.cancel, null)
+                        .show();
+            } else {
+                finishSave(f);
+            }
+        } else {
+            ArrayList<File> files = new ArrayList<>();
+            for (String p : selected) files.add(new File(p));
+            dialog.dismiss();
+            if (!files.isEmpty()) openListener.onOpen(files);
+        }
+    }
+
+    private void finishSave(File f) {
+        dialog.dismiss();
+        saveListener.onSave(f);
+    }
+
+    private void newFolder() {
+        if (dir == null) return;
+        final EditText in = new EditText(act);
+        in.setSingleLine(true);
+        in.setHint(R.string.fb_folder_name);
+        new AlertDialog.Builder(act)
+                .setTitle(R.string.fb_new_folder)
+                .setView(in)
+                .setPositiveButton(android.R.string.ok, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        String n = in.getText().toString().trim();
+                        if (n.isEmpty() || n.indexOf('/') >= 0) return;
+                        File f = new File(dir, n);
+                        if (f.mkdirs() || f.isDirectory()) load(dir);
+                        else Toast.makeText(act, R.string.fb_not_writable, Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    // ---------- adapter ----------
+
+    private final class Adapter extends BaseAdapter {
+        @Override
+        public int getCount() {
+            return entries.size();
+        }
+
+        @Override
+        public Object getItem(int position) {
+            return entries.get(position);
+        }
+
+        @Override
+        public long getItemId(int position) {
+            return position;
+        }
+
+        @Override
+        public View getView(int position, View convert, ViewGroup parent) {
+            Holder h;
+            if (convert == null) {
+                LinearLayout row = new LinearLayout(act);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(dp(16), dp(10), dp(16), dp(10));
+                ImageView icon = new ImageView(act);
+                row.addView(icon, new LinearLayout.LayoutParams(dp(28), dp(28)));
+                LinearLayout col = new LinearLayout(act);
+                col.setOrientation(LinearLayout.VERTICAL);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                cp.leftMargin = dp(16);
+                row.addView(col, cp);
+                TextView name = new TextView(act);
+                name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                name.setSingleLine(true);
+                name.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+                col.addView(name);
+                TextView meta = new TextView(act);
+                meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                meta.setSingleLine(true);
+                col.addView(meta);
+                h = new Holder();
+                h.row = row;
+                h.icon = icon;
+                h.name = name;
+                h.meta = meta;
+                row.setTag(h);
+                convert = row;
+            } else {
+                h = (Holder) convert.getTag();
+            }
+            Entry e = entries.get(position);
+            boolean sel = selected.contains(e.file.getAbsolutePath());
+            h.row.setBackgroundColor(sel ? 0x33009688 : Color.TRANSPARENT);
+            h.name.setText(e.name);
+            h.name.setTextColor(fg);
+            if (e.dir) {
+                h.icon.setImageResource(R.drawable.ic_dir);
+                h.icon.clearColorFilter();
+                h.meta.setVisibility(View.GONE);
+            } else {
+                h.icon.setImageResource(R.drawable.ic_file);
+                h.icon.setColorFilter(dark ? 0xFFB0BEC5 : 0xFF607D8B, PorterDuff.Mode.SRC_IN);
+                h.meta.setVisibility(View.VISIBLE);
+                h.meta.setTextColor(sub);
+                h.meta.setText(Formatter.formatShortFileSize(act, e.size) + "  ·  "
+                        + dateFormat.format(new Date(e.modified)));
+            }
+            return convert;
+        }
+    }
+
+    private static final class Holder {
+        LinearLayout row;
+        ImageView icon;
+        TextView name;
+        TextView meta;
+    }
+}

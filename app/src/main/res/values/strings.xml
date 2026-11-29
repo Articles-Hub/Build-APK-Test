@@ -60,7 +60,7 @@
     <string name="run_stdin">Input for the program (stdin, optional)</string>
     <string name="running">Running…</string>
     <string name="compiler_consent">Your source code will be sent to this compile server to run it:\n\n%1$s\n\nContinue? You can change the server in Settings.</string>
-    <string name="save_where_device">This device / cloud storage (Drive, Dropbox, OneDrive)</string>
+    <string name="save_where_device">Device storage</string>
     <string name="save_where_remote">Server (FTP/SFTP) or Git repository</string>
     <string name="save_where_root">System file (root)</string>
     <string name="file_name">File name</string>
@@ -96,7 +96,6 @@
     <string name="set_background">Background</string>
     <string name="set_overlay">Text backdrop opacity</string>
     <string name="set_language">Language</string>
-    <string name="set_toolbar">Mini toolbar</string>
     <string name="set_wrap">Word wrap</string>
     <string name="set_line_numbers">Line numbers</string>
     <string name="set_highlight">Syntax highlighting</string>
@@ -170,4 +169,27 @@
     <string name="done">Done</string>
     <string name="slider_sample">The quick brown fox jumps over the lazy dog 0123456789</string>
     <string name="slider_sample_lines">First line of text\nSecond line of text\nThird line of text</string>
+    <string name="drawer_system_picker">System file picker (cloud, other apps)</string>
+    <string name="save_where_system">System file picker (Drive, Dropbox, OneDrive)</string>
+    <string name="grant">Allow</string>
+    <string name="use_system_picker">Use system picker</string>
+    <string name="storage_perm_title">Access to storage</string>
+    <string name="storage_perm_msg">To browse and save files with the built-in file browser, allow TextEdit to access files on this device. You can also use the system file picker instead.</string>
+    <string name="storage_perm_denied">Storage access was not granted</string>
+    <string name="fb_open_title">Open file</string>
+    <string name="fb_save_title">Save as</string>
+    <string name="fb_empty">This folder is empty</string>
+    <string name="fb_unreadable">Cannot open this folder</string>
+    <string name="fb_open_n">Open (%1$d)</string>
+    <string name="fb_overwrite_title">Replace file?</string>
+    <string name="fb_overwrite_msg">%1$s already exists. Replace it?</string>
+    <string name="fb_overwrite">Replace</string>
+    <string name="fb_bad_name">Invalid file name</string>
+    <string name="fb_not_writable">Cannot write to this folder</string>
+    <string name="fb_new_folder">New folder</string>
+    <string name="fb_folder_name">Folder name</string>
+    <string name="set_accessory">Symbol bar (Mini Bar)</string>
+    <string name="set_action_row">Action row (Open, Paste, Copy...)</string>
+    <string name="set_status_bar">Status bar (line, column, encoding)</string>
+    <string name="set_cur_line">Highlight current line</string>
 </resources>

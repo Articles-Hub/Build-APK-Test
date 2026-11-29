@@ -106,6 +106,23 @@ public class MainActivity extends Activity {
     private ToggleButton tgWord;
     private View replaceRow;
     private LinearLayout drawerList;
+    private HorizontalScrollView miniBarScroll;
+    private LinearLayout miniBarContainer;
+
+    // Mini Bar: 24 ký hiệu theo thứ tự cố định.
+    private static final String[] MINI_SYMBOLS = {"Tab", "{", "}", "(", ")", ";", "/", "\"", "'", "=", "[", "]",
+            "<", ">", "&", "|", "!", "?", ":", "+", "-", "*", "_", "\\"};
+
+    private static final int REQ_STORAGE = 3;
+    private static final int REQ_STORAGE_SETTINGS = 4;
+    private Runnable afterStorageGrant;
+
+    // Chỉ chuyển ô soạn thảo thành chuỗi khi chữ thật sự đã đổi (tránh sao chép cả file mỗi lần đổi thẻ / lưu phiên).
+    private int textVersion;
+    private int stashedVersion = -1;
+    private String appliedSig = "";
+    private Typeface customFont;
+    private long customFontStamp = -1;
 
     private boolean black;
     private boolean autoPair = true;
@@ -185,6 +202,8 @@ public class MainActivity extends Activity {
         tgCase = (ToggleButton) findViewById(R.id.tg_case);
         tgRegex = (ToggleButton) findViewById(R.id.tg_regex);
         toolbar = findViewById(R.id.toolbar);
+        miniBarScroll = (HorizontalScrollView) findViewById(R.id.mini_bar_scroll);
+        miniBarContainer = (LinearLayout) findViewById(R.id.mini_bar_container);
         statusBar = findViewById(R.id.status_bar);
         statusPos = (TextView) findViewById(R.id.status_pos);
         statusLang = (TextView) findViewById(R.id.status_lang);
@@ -209,6 +228,7 @@ public class MainActivity extends Activity {
         editor.addTextChangedListener(watcher);
 
         buildToolbar();
+        buildMiniBar();
         setupSearchPanel();
         buildDrawer();
         ActionBar ab = getActionBar();
@@ -279,6 +299,7 @@ public class MainActivity extends Activity {
             return;
         }
         applySettings();
+        if (bgVideo.getVisibility() == View.VISIBLE && !bgVideo.isPlaying()) bgVideo.start();
     }
 
     @Override
@@ -519,13 +540,18 @@ public class MainActivity extends Activity {
     }
 
     private String textOf(Doc d) {
-        return d == cur() ? editor.getText().toString() : d.text;
+        if (d != cur()) return d.text;
+        if (stashedVersion != textVersion) {
+            d.text = editor.getText().toString();
+            stashedVersion = textVersion;
+        }
+        return d.text;
     }
 
     private void stashCurrent() {
         if (sDocs.isEmpty() || editor == null) return;
         Doc d = cur();
-        d.text = editor.getText().toString();
+        textOf(d);
         d.selStart = editor.getSelectionStart();
         d.selEnd = editor.getSelectionEnd();
         d.scrollY = editor.getScrollY();
@@ -536,6 +562,7 @@ public class MainActivity extends Activity {
         loading = true;
         editor.setText(d.text);
         loading = false;
+        stashedVersion = textVersion;
         int len = editor.length();
         editor.setSelection(Math.max(0, Math.min(d.selStart, len)), Math.max(0, Math.min(d.selEnd, len)));
         final int sy = d.scrollY;
@@ -596,6 +623,17 @@ public class MainActivity extends Activity {
 
     private void closeTab(final int idx) {
         final Doc d = sDocs.get(idx);
+        if (autoSave && d.dirty() && d.backend != null && !d.readOnly && !d.backend.wantsMessage()) {
+            // Tự lưu rồi mới đóng; nếu lưu lỗi thì giữ thẻ lại để không mất chữ.
+            doSave(d, d.backend, null, false, new Runnable() {
+                @Override
+                public void run() {
+                    int i = sDocs.indexOf(d);
+                    if (i >= 0) removeTab(i);
+                }
+            });
+            return;
+        }
         confirmDiscard(d, new Runnable() {
             @Override
             public void run() {
@@ -659,7 +697,7 @@ public class MainActivity extends Activity {
                 selected = tab;
             }
             TextView t = new TextView(this);
-            t.setText((d.dirty() ? "● " : "") + (d.readOnly ? "🔒 " : "") + d.title(getString(R.string.untitled)));
+            t.setText((d.dirty() ? "*" : "") + (d.readOnly ? "🔒 " : "") + d.title(getString(R.string.untitled)));
             t.setTextColor(fg);
             t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             t.setSingleLine(true);
@@ -793,6 +831,7 @@ public class MainActivity extends Activity {
 
     private void updateStatus() {
         if (statusPos == null || sDocs.isEmpty()) return;
+        if (statusBar.getVisibility() != View.VISIBLE) return; // thanh trạng thái ẩn: đỡ tốn việc ở mỗi lần gõ
         int sel = Math.max(0, editor.getSelectionStart());
         int line = editor.lineOfOffset(sel);
         int col = sel - editor.offsetOfLine(line) + 1;
@@ -826,6 +865,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void afterTextChanged(Editable s) {
+            textVersion++;
             if (loading || restoring) return;
             cur().undo.record(pStart, pOld, pNew, SystemClock.uptimeMillis());
             refreshDirty();
@@ -1055,10 +1095,14 @@ public class MainActivity extends Activity {
 
     private void applySettings() {
         SharedPreferences p = Prefs.get(this);
+        // Không có gì đổi thì không áp dụng lại (tránh dàn lại chữ, dựng lại thẻ, tải lại ảnh nền mỗi lần quay lại app).
+        String sig = p.getAll().toString();
+        if (sig.equals(appliedSig)) return;
+        appliedSig = sig;
 
         editor.setTypeface(loadTypeface(p));
-        editor.setTextSize(TypedValue.COMPLEX_UNIT_SP, p.getInt(Prefs.FONT_SIZE, 15));
-        editor.setLineSpacing(0f, Math.max(10, Math.min(20, p.getInt(Prefs.LINE_SPACING, 10))) / 10f);
+        editor.setTextSize(TypedValue.COMPLEX_UNIT_SP, p.getInt(Prefs.FONT_SIZE, Prefs.DEFAULT_FONT_SIZE));
+        editor.setLineSpacing(0f, Math.max(10, Math.min(20, p.getInt(Prefs.LINE_SPACING, Prefs.DEFAULT_SPACING))) / 10f);
         editor.setShowWhitespace(p.getBoolean(Prefs.SHOW_WS, false));
 
         int textColor = p.getInt(Prefs.TEXT_COLOR, Prefs.defaultTextColor(this));
@@ -1069,6 +1113,7 @@ public class MainActivity extends Activity {
         int alpha = Math.max(0, Math.min(100, p.getInt(Prefs.OVERLAY, 0))) * 255 / 100;
         editor.setBackgroundColor(Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base)));
         editor.setGutterColor(lightText ? (black ? 0xFF0A0A0A : 0xFF262626) : 0xFFF2F2F2);
+        editor.setHighlightCurrentLine(p.getBoolean(Prefs.CUR_LINE, true), lightText ? 0x14FFFFFF : 0x14000000);
 
         editor.setHorizontallyScrolling(!p.getBoolean(Prefs.WRAP, true));
         editor.setShowLineNumbers(p.getBoolean(Prefs.LINES, false));
@@ -1091,7 +1136,12 @@ public class MainActivity extends Activity {
         statusLang.setTextColor(barFg);
         statusEnc.setTextColor(barFg);
         tintToolbar(barFg);
-        toolbar.setVisibility(p.getBoolean(Prefs.TOOLBAR, true) ? View.VISIBLE : View.GONE);
+        toolbar.setVisibility(p.getBoolean(Prefs.ACTIONS, false) ? View.VISIBLE : View.GONE);
+        miniBarScroll.setBackgroundColor(black ? 0xFF000000 : dark ? 0xFF252526 : 0xFFE9ECEF);
+        tintMiniBar(barFg);
+        miniBarScroll.setVisibility(p.getBoolean(Prefs.ACCESSORY, true) ? View.VISIBLE : View.GONE);
+        statusBar.setVisibility(p.getBoolean(Prefs.STATUSBAR, false) ? View.VISIBLE : View.GONE);
+        updateStatus();
 
         configureHighlight(false);
         renderTabs();
@@ -1148,7 +1198,13 @@ public class MainActivity extends Activity {
             case "custom":
                 try {
                     File file = new File(getFilesDir(), "custom_font");
-                    if (file.exists()) return Typeface.createFromFile(file);
+                    if (file.exists()) {
+                        if (customFont == null || customFontStamp != file.lastModified()) {
+                            customFont = Typeface.createFromFile(file);
+                            customFontStamp = file.lastModified();
+                        }
+                        return customFont;
+                    }
                 } catch (Exception ignored) {
                     // rơi về monospace
                 }
@@ -1576,8 +1632,68 @@ public class MainActivity extends Activity {
     // Mở và lưu file
     // =====================================================================
 
+    /** Mở bằng trình duyệt file riêng của app (cần quyền truy cập bộ nhớ). */
     private void pickFile() {
-        pickFileAt(null);
+        browseLocal(null);
+    }
+
+    private void browseLocal(final File start) {
+        withStorageAccess(new Runnable() {
+            @Override
+            public void run() {
+                FileBrowser.showOpen(MainActivity.this, start != null ? start : LocalFiles.startDir(MainActivity.this),
+                        new FileBrowser.OpenListener() {
+                            @Override
+                            public void onOpen(List<File> files) {
+                                for (File f : files) openBackend(new Backends.Local(f));
+                            }
+                        });
+            }
+        });
+    }
+
+    /** Chạy then khi đã có quyền bộ nhớ; chưa có thì giải thích rồi xin quyền. */
+    private void withStorageAccess(final Runnable then) {
+        if (LocalFiles.hasAccess(this)) {
+            then.run();
+            return;
+        }
+        afterStorageGrant = then;
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.storage_perm_title)
+                .setMessage(R.string.storage_perm_msg)
+                .setPositiveButton(R.string.grant, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface di, int w) {
+                        LocalFiles.request(MainActivity.this,
+                                Build.VERSION.SDK_INT >= 30 ? REQ_STORAGE_SETTINGS : REQ_STORAGE);
+                    }
+                })
+                .setNeutralButton(R.string.use_system_picker, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface di, int w) {
+                        afterStorageGrant = null;
+                        pickFileAt(null);
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void storageResult() {
+        Runnable r = afterStorageGrant;
+        afterStorageGrant = null;
+        if (LocalFiles.hasAccess(this)) {
+            if (r != null) r.run();
+        } else {
+            Toast.makeText(this, R.string.storage_perm_denied, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_STORAGE) storageResult();
     }
 
     /** Mở trình chọn file của Android, bắt đầu từ vị trí initial (Android 8+; máy cũ bỏ qua). */
@@ -1598,6 +1714,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_STORAGE_SETTINGS) { // trang cấp quyền luôn trả về "hủy", nên kiểm tra quyền thực tế
+            storageResult();
+            return;
+        }
         if (resultCode != RESULT_OK || data == null) return;
         if (requestCode == REQ_OPEN) {
             ArrayList<Uri> uris = new ArrayList<>();
@@ -1639,6 +1759,11 @@ public class MainActivity extends Activity {
             Backend ob = sDocs.get(i).backend;
             if (ob instanceof Backends.Saf && b instanceof Backends.Saf
                     && ((Backends.Saf) ob).uri.equals(((Backends.Saf) b).uri)) {
+                switchTo(i);
+                return;
+            }
+            if (ob instanceof Backends.Local && b instanceof Backends.Local
+                    && ((Backends.Local) ob).file.equals(((Backends.Local) b).file)) {
                 switchTo(i);
                 return;
             }
@@ -1691,6 +1816,10 @@ public class MainActivity extends Activity {
     }
 
     private void doSave(final Doc d, final Backend b, String message, final boolean silent) {
+        doSave(d, b, message, silent, null);
+    }
+
+    private void doSave(final Doc d, final Backend b, String message, final boolean silent, final Runnable onSaved) {
         if (b.wantsMessage() && message == null) {
             if (silent) return; // Git cần lời nhắn commit nên không tự lưu
             final EditText in = new EditText(this);
@@ -1708,13 +1837,17 @@ public class MainActivity extends Activity {
                     .show();
             return;
         }
-        final String text = Eol.apply(textOf(d), d.eol);
-        final byte[] data = Encodings.encode(text, d.charset, d.bom);
+        // Chụp nội dung ngay bây giờ; đổi kiểu xuống dòng và mã hóa làm ở luồng nền để không làm đơ khi lưu file lớn.
+        final String plain = textOf(d);
+        final String eol = d.eol;
+        final java.nio.charset.Charset cs = d.charset;
+        final boolean withBom = d.bom;
         final Object token = d.undo.token();
         final String msg = message;
         Net.run(new Net.Task<Boolean>() {
             @Override
             public Boolean call() throws Exception {
+                byte[] data = Encodings.encode(Eol.apply(plain, eol), cs, withBom);
                 b.write(data, msg);
                 return Boolean.TRUE;
             }
@@ -1746,20 +1879,22 @@ public class MainActivity extends Activity {
                 renderTabs();
                 refreshDrawer();
                 scheduleSession();
+                if (onSaved != null) onSaved.run();
             }
         });
     }
 
     private void saveAs() {
-        String[] items = {getString(R.string.save_where_device), getString(R.string.save_where_remote),
-                getString(R.string.save_where_root)};
+        String[] items = {getString(R.string.save_where_device), getString(R.string.save_where_system),
+                getString(R.string.save_where_remote), getString(R.string.save_where_root)};
         new AlertDialog.Builder(this)
                 .setTitle(R.string.action_save_as)
                 .setItems(items, new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface d, int which) {
-                        if (which == 0) saveAsDevice();
-                        else if (which == 1) saveAsRemote();
+                        if (which == 0) saveAsLocal();
+                        else if (which == 1) saveAsDevice();
+                        else if (which == 2) saveAsRemote();
                         else saveAsRoot();
                     }
                 })
@@ -1772,6 +1907,24 @@ public class MainActivity extends Activity {
         return n.isEmpty() ? "untitled.txt" : n;
     }
 
+    /** Lưu thành bằng trình duyệt file riêng (có ô nhập tên file và nút tạo thư mục). */
+    private void saveAsLocal() {
+        final String name = suggestedName();
+        withStorageAccess(new Runnable() {
+            @Override
+            public void run() {
+                FileBrowser.showSave(MainActivity.this, LocalFiles.startDir(MainActivity.this), name,
+                        new FileBrowser.SaveListener() {
+                            @Override
+                            public void onSave(File f) {
+                                doSave(cur(), new Backends.Local(f), null);
+                            }
+                        });
+            }
+        });
+    }
+
+    /** Lưu thành bằng trình chọn của hệ thống (dùng cho Drive, Dropbox, OneDrive). */
     private void saveAsDevice() {
         String name = suggestedName();
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -2373,7 +2526,7 @@ public class MainActivity extends Activity {
         drawerItem(getString(R.string.drawer_internal), fg, new Runnable() {
             @Override
             public void run() {
-                pickFileAt(primaryStorageUri());
+                browseLocal(LocalFiles.primary());
             }
         });
         drawerItem(getString(R.string.drawer_sd), fg, new Runnable() {
@@ -2386,6 +2539,12 @@ public class MainActivity extends Activity {
             @Override
             public void run() {
                 openRoot();
+            }
+        });
+        drawerItem(getString(R.string.drawer_system_picker), fg, new Runnable() {
+            @Override
+            public void run() {
+                pickFileAt(null);
             }
         });
 
@@ -2480,26 +2639,83 @@ public class MainActivity extends Activity {
         if (b != null) openBackend(b);
     }
 
-    private static final String STORAGE_AUTHORITY = "com.android.externalstorage.documents";
-
-    private Uri primaryStorageUri() {
-        return DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, "primary:");
+    private void openSdCard() {
+        List<File> cards = LocalFiles.sdCards(this);
+        if (cards.isEmpty()) {
+            Toast.makeText(this, R.string.no_sd, Toast.LENGTH_LONG).show();
+            return;
+        }
+        browseLocal(cards.get(0));
     }
 
-    private void openSdCard() {
-        if (Build.VERSION.SDK_INT >= 24) {
-            StorageManager sm = (StorageManager) getSystemService(Context.STORAGE_SERVICE);
-            if (sm != null) {
-                for (StorageVolume v : sm.getStorageVolumes()) {
-                    String uuid = v.getUuid();
-                    if (v.isRemovable() && !v.isPrimary() && uuid != null) {
-                        pickFileAt(DocumentsContract.buildDocumentUri(STORAGE_AUTHORITY, uuid + ":"));
-                        return;
-                    }
+    // =====================================================================
+    // Mini Bar: 24 ký hiệu lập trình
+    // =====================================================================
+
+    private void buildMiniBar() {
+        miniBarContainer.removeAllViews();
+        int width = dp(44);
+        TypedValue ripple = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+        for (final String sym : MINI_SYMBOLS) {
+            TextView b = new TextView(this);
+            b.setText(sym);
+            b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+            b.setGravity(Gravity.CENTER);
+            b.setLayoutParams(new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT));
+            if (ripple.resourceId != 0) b.setBackgroundResource(ripple.resourceId);
+            b.setContentDescription(sym);
+            b.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                    insertSymbolSmart(sym);
                 }
-            }
+            });
+            miniBarContainer.addView(b);
         }
-        Toast.makeText(this, R.string.no_sd, Toast.LENGTH_LONG).show();
+    }
+
+    private void tintMiniBar(int color) {
+        for (int i = 0; i < miniBarContainer.getChildCount(); i++) {
+            View v = miniBarContainer.getChildAt(i);
+            if (v instanceof TextView) ((TextView) v).setTextColor(color);
+        }
+    }
+
+    /**
+     * Chèn ký hiệu từ Mini Bar. Tab: dùng dấu cách hoặc \t theo Cài đặt, và thụt cả khối nếu đang chọn nhiều dòng.
+     * Ngoặc/nháy: đang bôi đen thì bọc đoạn đó thay vì xóa; không bôi đen thì tự đóng cặp, ký tự đóng thì nhảy qua.
+     */
+    private void insertSymbolSmart(String sym) {
+        if (blockedByReadOnly()) return;
+        if (!editor.hasFocus()) editor.requestFocus();
+        if ("Tab".equals(sym)) {
+            tabKey(false);
+            return;
+        }
+        char c = sym.charAt(0);
+        int a = Math.max(0, Math.min(editor.getSelectionStart(), editor.getSelectionEnd()));
+        int b = Math.max(0, Math.max(editor.getSelectionStart(), editor.getSelectionEnd()));
+        Editable text = editor.getText();
+        boolean opener = AutoPair.isBracketOpen(c) || c == '"' || c == '\'';
+        if (opener && b > a) {
+            String inner = text.subSequence(a, b).toString();
+            edit(a, b, c + inner + AutoPair.closer(c));
+            editor.setSelection(a + 1, a + 1 + inner.length());
+            return;
+        }
+        int act = autoPair ? AutoPair.onType(text, a, b, c, cur().lang() != null) : AutoPair.NONE;
+        if (act == AutoPair.PAIR) {
+            edit(a, b, "" + c + AutoPair.closer(c));
+            editor.setSelection(a + 1);
+        } else if (act == AutoPair.SKIP) {
+            editor.setSelection(b + 1);
+        } else {
+            edit(a, b, sym);
+            editor.setSelection(a + sym.length());
+        }
     }
 
     private int dp(int v) {

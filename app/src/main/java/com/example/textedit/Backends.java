@@ -175,6 +175,48 @@ final class Backends {
         }
     }
 
+    // ---------- File trong bộ nhớ máy (trình duyệt file riêng) ----------
+
+    static final class Local implements Backend {
+        final java.io.File file;
+
+        Local(java.io.File file) {
+            this.file = file;
+        }
+
+        @Override
+        public byte[] read() throws Exception {
+            java.io.FileInputStream in = new java.io.FileInputStream(file);
+            return readAll(in);
+        }
+
+        @Override
+        public void write(byte[] data, String message) throws Exception {
+            java.io.File parent = file.getParentFile();
+            if (parent != null && !parent.exists() && !parent.mkdirs()) {
+                throw new IOException("Cannot create " + parent);
+            }
+            java.io.FileOutputStream out = new java.io.FileOutputStream(file, false);
+            try {
+                out.write(data);
+                out.flush();
+                out.getFD().sync();
+            } finally {
+                out.close();
+            }
+        }
+
+        @Override
+        public String name() {
+            return file.getName();
+        }
+
+        @Override
+        public boolean wantsMessage() {
+            return false;
+        }
+    }
+
     // ---------- Máy chủ từ xa ----------
 
     static final class Remote implements Backend {

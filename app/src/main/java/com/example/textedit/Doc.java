@@ -39,9 +39,17 @@ final class Doc {
         return name == null ? "" : name;
     }
 
+    private String langKey;
+    private Lang langCache;
+
+    /** Ngôn ngữ cú pháp; có nhớ kết quả vì được gọi sau mỗi phím gõ. */
     Lang lang() {
-        if (langOverride != null) return Langs.byName(langOverride);
-        return Langs.forFile(fileName());
+        String key = (langOverride == null ? "" : "o:" + langOverride) + "|" + fileName();
+        if (langKey == null || !langKey.equals(key)) {
+            langCache = langOverride != null ? Langs.byName(langOverride) : Langs.forFile(fileName());
+            langKey = key;
+        }
+        return langCache;
     }
 
     String encodingLabel() {

@@ -14,7 +14,7 @@ import java.util.List;
 final class Recent {
 
     static final class Entry {
-        String type; // "saf" | "root"
+        String type; // "saf" | "root" | "file"
         String ref;  // uri hoặc đường dẫn
         String name;
     }
@@ -27,12 +27,14 @@ final class Recent {
     static String[] describe(Backend b) {
         if (b instanceof Backends.Saf) return new String[]{"saf", ((Backends.Saf) b).uri.toString()};
         if (b instanceof Backends.Root) return new String[]{"root", ((Backends.Root) b).path};
+        if (b instanceof Backends.Local) return new String[]{"file", ((Backends.Local) b).file.getPath()};
         return null;
     }
 
     static Backend make(Context c, String type, String ref) {
         if ("saf".equals(type)) return new Backends.Saf(c, Uri.parse(ref));
         if ("root".equals(type)) return new Backends.Root(ref);
+        if ("file".equals(type)) return new Backends.Local(new java.io.File(ref));
         return null;
     }
 
