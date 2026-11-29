@@ -192,4 +192,5 @@
     <string name="set_action_row">Action row (Open, Paste, Copy...)</string>
     <string name="set_status_bar">Status bar (line, column, encoding)</string>
     <string name="set_cur_line">Highlight current line</string>
+    <string name="stats_cursor">Cursor: line %1$d of %2$d, column %3$d</string>
 </resources>

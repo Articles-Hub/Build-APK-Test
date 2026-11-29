@@ -192,4 +192,5 @@
     <string name="set_action_row">Hàng nút thao tác (Mở, Dán, Sao chép...)</string>
     <string name="set_status_bar">Thanh trạng thái (dòng, cột, bảng mã)</string>
     <string name="set_cur_line">Tô nền dòng hiện tại</string>
+    <string name="stats_cursor">Con trỏ: dòng %1$d / %2$d, cột %3$d</string>
 </resources>

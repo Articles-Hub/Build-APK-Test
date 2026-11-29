@@ -2383,6 +2383,10 @@ public class MainActivity extends Activity {
         int a = Math.max(0, Math.min(editor.getSelectionStart(), editor.getSelectionEnd()));
         int b = Math.max(0, Math.max(editor.getSelectionStart(), editor.getSelectionEnd()));
         final String sel = b > a ? all.substring(a, b) : null;
+        final int caret = Math.max(0, editor.getSelectionStart());
+        final int caretLine = editor.lineOfOffset(caret) + 1;
+        final int caretCol = caret - editor.offsetOfLine(caretLine - 1) + 1;
+        final int totalLines = editor.totalLines();
         Net.run(new Net.Task<Object[]>() {
             @Override
             public Object[] call() {
@@ -2400,6 +2404,7 @@ public class MainActivity extends Activity {
                 StringBuilder sb = new StringBuilder();
                 sb.append(d.title(getString(R.string.untitled))).append('\n')
                         .append(d.encodingLabel()).append("\n\n");
+                sb.append(getString(R.string.stats_cursor, caretLine, totalLines, caretCol)).append('\n');
                 sb.append(getString(R.string.stats_body, st.lines, st.words, st.chars, st.charsNoSpace,
                         android.text.format.Formatter.formatShortFileSize(MainActivity.this, bytes), bytes));
                 if (ss != null) {
