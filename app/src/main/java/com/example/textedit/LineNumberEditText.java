@@ -170,6 +170,9 @@ public class LineNumberEditText extends EditText {
     @Override
     protected void onTextChanged(CharSequence text, int start, int before, int after) {
         super.onTextChanged(text, start, before, after);
+        // Hàm này bị gọi ngay trong constructor của TextView, lúc các trường của lớp này chưa được
+        // khởi tạo (index còn null) — không kiểm tra thì app sập ngay khi dựng giao diện.
+        if (index == null) return;
         // Chỉ cập nhật phần bị đổi (không quét lại cả văn bản mỗi lần gõ).
         index.change(text, start, before, after);
         if (showNumbers && paint != null) {
