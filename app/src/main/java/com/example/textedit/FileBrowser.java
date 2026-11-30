@@ -12,6 +12,7 @@ import android.text.format.Formatter;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -24,6 +25,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.PopupMenu;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -62,12 +64,13 @@ final class FileBrowser {
         long modified;
     }
 
-    static void showOpen(Activity a, File start, OpenListener l) {
-        new FileBrowser(a, false, start, null, l, null).show();
+    /** systemPicker: chạy khi người dùng chọn "Bộ chọn tệp hệ thống" (SAF) trong menu ⋮; có thể null. */
+    static void showOpen(Activity a, File start, OpenListener l, Runnable systemPicker) {
+        new FileBrowser(a, false, start, null, l, null, systemPicker).show();
     }
 
-    static void showSave(Activity a, File start, String name, SaveListener l) {
-        new FileBrowser(a, true, start, name, null, l).show();
+    static void showSave(Activity a, File start, String name, SaveListener l, Runnable systemPicker) {
+        new FileBrowser(a, true, start, name, null, l, systemPicker).show();
     }
 
     private final Activity act;
@@ -76,6 +79,7 @@ final class FileBrowser {
     private final SaveListener saveListener;
     private final String suggestedName;
     private final Dialog dialog;
+    private final Runnable systemPicker;
 
     private final boolean dark;
     private final boolean black;
@@ -100,8 +104,10 @@ final class FileBrowser {
     private BaseAdapter adapter;
     private File start;
 
-    private FileBrowser(Activity a, boolean saveMode, File start, String name, OpenListener ol, SaveListener sl) {
+    private FileBrowser(Activity a, boolean saveMode, File start, String name, OpenListener ol, SaveListener sl,
+                        Runnable systemPicker) {
         this.act = a;
+        this.systemPicker = systemPicker;
         this.saveMode = saveMode;
         this.openListener = ol;
         this.saveListener = sl;
@@ -142,16 +148,23 @@ final class FileBrowser {
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        header.addView(headerButton("📁", new View.OnClickListener() {
+        // Ba biểu tượng bên phải: thư mục mới, sắp xếp, menu ⋮ (hiện file ẩn / bộ chọn hệ thống).
+        header.addView(headerButton("📁+", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 newFolder();
             }
         }));
-        header.addView(headerButton("✕", new View.OnClickListener() {
+        header.addView(headerButton("⇅", new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                dialog.dismiss();
+                showSortMenu(v);
+            }
+        }));
+        header.addView(headerButton("⋮", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showMoreMenu(v);
             }
         }));
         root.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
@@ -285,6 +298,8 @@ final class FileBrowser {
 
     private void load(final File d) {
         final int token = ++loadToken;
+        final String sortBy = Prefs.get(act).getString(Prefs.SORT, "name");
+        final boolean showHidden = Prefs.get(act).getBoolean(Prefs.HIDDEN, false);
         Net.run(new Net.Task<ArrayList<Entry>>() {
             @Override
             public ArrayList<Entry> call() {
@@ -295,18 +310,22 @@ final class FileBrowser {
                     Entry e = new Entry();
                     e.file = f;
                     e.name = f.getName();
+                    if (!showHidden && e.name.startsWith(".")) continue;
                     e.dir = f.isDirectory();
-                    if (!e.dir) {
-                        e.size = f.length();
-                        e.modified = f.lastModified();
-                    }
+                    e.modified = f.lastModified();
+                    if (!e.dir) e.size = f.length();
                     out.add(e);
                 }
                 Collections.sort(out, new Comparator<Entry>() {
                     @Override
                     public int compare(Entry x, Entry y) {
-                        if (x.dir != y.dir) return x.dir ? -1 : 1;
-                        return x.name.compareToIgnoreCase(y.name);
+                        if (x.dir != y.dir) return x.dir ? -1 : 1; // thư mục luôn ở trên
+                        int c;
+                        if ("date".equals(sortBy)) c = x.modified == y.modified ? 0 : x.modified > y.modified ? -1 : 1;
+                        else if ("size".equals(sortBy)) c = x.size == y.size ? 0 : x.size > y.size ? -1 : 1;
+                        else if ("type".equals(sortBy)) c = extOf(x.name).compareTo(extOf(y.name));
+                        else c = 0;
+                        return c != 0 ? c : x.name.compareToIgnoreCase(y.name);
                     }
                 });
                 return out;
@@ -333,6 +352,59 @@ final class FileBrowser {
                 listView.setSelection(0);
             }
         });
+    }
+
+    private static String extOf(String name) {
+        int i = name.lastIndexOf('.');
+        return i <= 0 ? "" : name.substring(i + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private void showSortMenu(View anchor) {
+        PopupMenu pm = new PopupMenu(act, anchor);
+        String cur = Prefs.get(act).getString(Prefs.SORT, "name");
+        final String[] keys = {"name", "date", "size", "type"};
+        int[] labels = {R.string.fb_sort_name, R.string.fb_sort_date, R.string.fb_sort_size, R.string.fb_sort_type};
+        for (int i = 0; i < keys.length; i++) {
+            MenuItem it = pm.getMenu().add(1, i, i, labels[i]);
+            it.setCheckable(true);
+            it.setChecked(keys[i].equals(cur));
+        }
+        pm.getMenu().setGroupCheckable(1, true, true);
+        pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(MenuItem item) {
+                Prefs.get(act).edit().putString(Prefs.SORT, keys[item.getItemId()]).apply();
+                if (dir != null) load(dir);
+                return true;
+            }
+        });
+        pm.show();
+    }
+
+    private void showMoreMenu(View anchor) {
+        PopupMenu pm = new PopupMenu(act, anchor);
+        MenuItem hid = pm.getMenu().add(0, 1, 0, R.string.fb_hidden);
+        hid.setCheckable(true);
+        hid.setChecked(Prefs.get(act).getBoolean(Prefs.HIDDEN, false));
+        if (systemPicker != null) pm.getMenu().add(0, 2, 1, R.string.fb_system_picker);
+        pm.getMenu().add(0, 3, 2, R.string.close);
+        pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(MenuItem item) {
+                if (item.getItemId() == 1) {
+                    boolean on = !Prefs.get(act).getBoolean(Prefs.HIDDEN, false);
+                    Prefs.get(act).edit().putBoolean(Prefs.HIDDEN, on).apply();
+                    if (dir != null) load(dir);
+                } else if (item.getItemId() == 2) {
+                    dialog.dismiss();
+                    systemPicker.run();
+                } else {
+                    dialog.dismiss();
+                }
+                return true;
+            }
+        });
+        pm.show();
     }
 
     private void refreshAll() {

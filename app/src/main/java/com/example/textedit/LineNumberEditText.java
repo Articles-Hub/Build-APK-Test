@@ -10,7 +10,10 @@ import android.text.Layout;
 import android.text.TextUtils;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
+import android.view.ViewConfiguration;
 import android.widget.EditText;
+import android.widget.OverScroller;
 
 /**
  * EditText có cột số dòng (đánh số theo dòng thật, không theo dòng bị cắt) và một chỉ mục dòng
@@ -46,6 +49,15 @@ public class LineNumberEditText extends EditText {
     private boolean showWhitespace;
     private Paint wsPaint;
 
+    // Cuộn có quán tính: EditText tự cuộn theo ngón tay nhưng thả tay là dừng ngay, nên tự thêm "fling".
+    private OverScroller flinger;
+    private VelocityTracker velocity;
+    private int minFling;
+    private int maxFling;
+    private float downScrollX;
+    private float downScrollY;
+    private boolean swallowGesture; // chạm để dừng một cú trượt đang chạy: nuốt cả lượt chạm đó
+
     private final LineIndex index = new LineIndex();
     private char[] buf = new char[0];
 
@@ -78,6 +90,10 @@ public class LineNumberEditText extends EditText {
         bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         wsPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         linePaint = new Paint();
+        ViewConfiguration vc = ViewConfiguration.get(getContext());
+        minFling = vc.getScaledMinimumFlingVelocity();
+        maxFling = vc.getScaledMaximumFlingVelocity();
+        flinger = new OverScroller(getContext());
 
         // Bớt việc cho bộ dàn chữ và hệ thống mỗi khi gõ: không tách từ "chất lượng cao", không nối từ,
         // không phân tích văn bản để gợi ý khi chọn, không để dịch vụ tự điền quét ô soạn thảo.
@@ -233,6 +249,83 @@ public class LineNumberEditText extends EditText {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (flinger != null && handleFling(e)) return true;
+        return handleTouch(e);
+    }
+
+    /** Trả về true nếu lượt chạm đã được xử lý hoàn toàn ở đây (chỉ khi đang nuốt lượt chạm dừng trượt). */
+    private boolean handleFling(MotionEvent e) {
+        int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            swallowGesture = false;
+            if (!flinger.isFinished()) {
+                flinger.abortAnimation();
+                swallowGesture = true;
+            }
+            downScrollX = getScrollX();
+            downScrollY = getScrollY();
+            if (velocity == null) velocity = VelocityTracker.obtain();
+            else velocity.clear();
+        }
+        if (velocity != null) velocity.addMovement(e);
+        if (swallowGesture) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) swallowGesture = false;
+            return true;
+        }
+        return false;
+    }
+
+    private void finishFling(MotionEvent e) {
+        if (velocity == null) return;
+        boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
+        if (up && (getScrollY() != downScrollY || getScrollX() != downScrollX)) {
+            velocity.computeCurrentVelocity(1000, maxFling);
+            int vx = (int) velocity.getXVelocity();
+            int vy = (int) velocity.getYVelocity();
+            if (Math.abs(vy) < minFling) vy = 0;
+            if (Math.abs(vx) < minFling) vx = 0;
+            // Chỉ trượt theo hướng chính để ngón tay hơi lệch không làm chữ trôi ngang.
+            if (Math.abs(vy) >= Math.abs(vx)) vx = 0;
+            else vy = 0;
+            if (vx != 0 || vy != 0) {
+                flinger.fling(getScrollX(), getScrollY(), -vx, -vy, 0, 1 << 22, 0, Math.max(0, maxScroll()));
+                postInvalidateOnAnimation();
+            }
+        }
+        velocity.recycle();
+        velocity = null;
+    }
+
+    /** Giới hạn cuộn ngang theo độ dài các dòng đang nhìn thấy (giống cách TextView tự giới hạn khi kéo). */
+    private int clampX(int x) {
+        Layout layout = getLayout();
+        if (layout == null || x <= 0) return 0;
+        int first = layout.getLineForVertical(getScrollY());
+        int last = layout.getLineForVertical(getScrollY() + getHeight());
+        float right = 0;
+        for (int i = first; i <= last; i++) right = Math.max(right, layout.getLineRight(i));
+        int visible = getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight();
+        int max = Math.max(0, (int) Math.ceil(right) - visible);
+        return Math.min(x, max);
+    }
+
+    @Override
+    public void computeScroll() {
+        super.computeScroll();
+        if (flinger != null && flinger.computeScrollOffset()) {
+            int x = clampX(flinger.getCurrX());
+            int y = Math.max(0, Math.min(flinger.getCurrY(), maxScroll()));
+            if (x == getScrollX() && y == getScrollY() && !flinger.isFinished()
+                    && (y == 0 || y == maxScroll()) && (x == 0 || x == clampX(Integer.MAX_VALUE))) {
+                flinger.abortAnimation(); // đã chạm mép: không chạy tiếp vô ích
+                return;
+            }
+            scrollTo(x, y);
+            postInvalidateOnAnimation();
+        }
+    }
+
+    private boolean handleTouch(MotionEvent e) {
         if (thumbApplicable()) {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN: {
@@ -272,7 +365,10 @@ public class LineNumberEditText extends EditText {
                     break;
             }
         }
-        return super.onTouchEvent(e);
+        boolean handled = super.onTouchEvent(e);
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) finishFling(e);
+        return handled;
     }
 
     private void drawThumb(Canvas canvas) {
@@ -394,6 +490,10 @@ public class LineNumberEditText extends EditText {
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(gutterColor);
         canvas.drawRect(sx, sy, sx + gutterWidth, sy + getHeight(), paint);
+
+        // Vạch chia giữa cột số dòng và nội dung.
+        paint.setColor((getCurrentTextColor() & 0x00FFFFFF) | 0x33000000);
+        canvas.drawRect(sx + gutterWidth - Math.max(1f, density), sy, sx + gutterWidth, sy + getHeight(), paint);
 
         paint.setTextSize(getTextSize());
         paint.setTypeface(getTypeface());

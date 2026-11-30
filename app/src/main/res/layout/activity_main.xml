@@ -64,32 +64,8 @@
                 android:minWidth="40dp"
                 android:text="↓" />
 
-            <ToggleButton
-                android:id="@+id/tg_case"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="40dp"
-                android:textOff="Aa"
-                android:textOn="Aa" />
 
-            <ToggleButton
-                android:id="@+id/tg_word"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="40dp"
-                android:textOff="W"
-                android:textOn="W" />
 
-            <ToggleButton
-                android:id="@+id/tg_regex"
-                style="?android:attr/borderlessButtonStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minWidth="40dp"
-                android:textOff=".*"
-                android:textOn=".*" />
 
             <Button
                 android:id="@+id/btn_expand"
@@ -139,6 +115,40 @@
                 android:layout_height="wrap_content"
                 android:text="@string/replace_all" />
         </LinearLayout>
+        <LinearLayout
+            android:id="@+id/option_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <CheckBox
+                android:id="@+id/tg_regex"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checked="false"
+                android:text="@string/opt_regex"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/tg_case"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checked="false"
+                android:text="@string/opt_case"
+                android:textSize="13sp" />
+
+            <CheckBox
+                android:id="@+id/tg_word"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:checked="false"
+                android:text="@string/opt_word"
+                android:textSize="13sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <FrameLayout
@@ -159,6 +169,12 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:layout_gravity="center"
+            android:visibility="gone" />
+
+        <View
+            android:id="@+id/bg_dim"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
             android:visibility="gone" />
 
         <com.example.textedit.LineNumberEditText

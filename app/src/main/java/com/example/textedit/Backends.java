@@ -177,6 +177,9 @@ final class Backends {
 
     // ---------- File trong bộ nhớ máy (trình duyệt file riêng) ----------
 
+    /** Bật trong Cài đặt: tạo bản sao .bak của file cục bộ trước khi ghi đè. */
+    static volatile boolean backupBeforeWrite;
+
     static final class Local implements Backend {
         final java.io.File file;
 
@@ -196,6 +199,13 @@ final class Backends {
             if (parent != null && !parent.exists() && !parent.mkdirs()) {
                 throw new IOException("Cannot create " + parent);
             }
+            if (backupBeforeWrite && file.isFile() && file.length() > 0) {
+                try {
+                    copyTo(file, new java.io.File(file.getPath() + ".bak"));
+                } catch (IOException ignored) {
+                    // không tạo được bản sao thì vẫn lưu file chính
+                }
+            }
             java.io.FileOutputStream out = new java.io.FileOutputStream(file, false);
             try {
                 out.write(data);
@@ -203,6 +213,22 @@ final class Backends {
                 out.getFD().sync();
             } finally {
                 out.close();
+            }
+        }
+
+        private static void copyTo(java.io.File from, java.io.File to) throws IOException {
+            java.io.FileInputStream in = new java.io.FileInputStream(from);
+            try {
+                java.io.FileOutputStream out = new java.io.FileOutputStream(to, false);
+                try {
+                    byte[] buf = new byte[1 << 15];
+                    int n;
+                    while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                } finally {
+                    out.close();
+                }
+            } finally {
+                in.close();
             }
         }
 

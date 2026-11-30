@@ -45,9 +45,19 @@ final class Prefs {
     static final String STATUSBAR = "status_bar";       // thanh trạng thái dưới đáy
     static final String CUR_LINE = "highlight_line";    // tô nền dòng đang đặt con trỏ
     static final String LAST_DIR = "last_dir";          // thư mục cuối cùng của trình duyệt file
+    static final String FULLSCREEN = "full_screen";     // ẩn thanh trạng thái hệ thống
+    static final String SUGGEST = "keyboard_suggest";   // gợi ý / tự sửa của bàn phím
+    static final String BACKUP = "backup_file";         // tạo file .bak trước khi ghi đè
+    static final String SORT = "fb_sort";               // name | date | size | type
+    static final String HIDDEN = "fb_hidden";           // hiện file ẩn trong trình duyệt file
 
     static final int DEFAULT_FONT_SIZE = 14;
     static final int DEFAULT_SPACING = 12;              // 1.2x
+    // Giá trị mặc định chung (khớp bản gốc): số dòng, Mini Bar, tự thụt lề bật; cắt dòng tắt.
+    static final int MEDIA_OVERLAY = 80;                // % độ đặc của khung chữ khi có ảnh/video nền
+    static final boolean DEF_WRAP = false;
+    static final boolean DEF_LINES = true;
+    static final boolean DEF_TAB_SPACES = false;
 
     private Prefs() { }
 

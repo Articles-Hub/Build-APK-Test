@@ -126,41 +126,46 @@ public class SettingsActivity extends Activity {
             row(R.string.set_text_color, getString(R.string.color_auto), 0, v -> pickTextColor());
         }
         row(R.string.set_background, bgName(), 0, v -> pickBackground());
-        slider(R.string.set_overlay, Prefs.OVERLAY, 0, 100, 5, 0, new Fmt() {
+        String bgt = p.getString(Prefs.BG_TYPE, "none");
+        boolean media = "image".equals(bgt) || "video".equals(bgt);
+        slider(R.string.set_overlay, Prefs.OVERLAY, 0, 100, 5, media ? Prefs.MEDIA_OVERLAY : 0, new Fmt() {
             @Override
             public String format(int v) {
                 return v + "%";
             }
         }, PREVIEW_NONE);
         row(R.string.set_language, langName(), 0, v -> pickLanguage());
+        toggle(R.string.set_fullscreen, R.string.dsc_fullscreen, Prefs.FULLSCREEN, false);
 
         // ----- Trình soạn thảo -----
         section(R.string.grp_editor);
-        toggle(R.string.set_accessory, Prefs.ACCESSORY, true);
-        toggle(R.string.set_action_row, Prefs.ACTIONS, false);
-        toggle(R.string.set_status_bar, Prefs.STATUSBAR, false);
-        toggle(R.string.set_cur_line, Prefs.CUR_LINE, true);
-        toggle(R.string.set_wrap, Prefs.WRAP, true);
-        toggle(R.string.set_line_numbers, Prefs.LINES, false);
-        toggle(R.string.set_highlight, Prefs.HIGHLIGHT, true);
-        toggle(R.string.set_auto_indent, Prefs.AUTOINDENT, true);
-        toggle(R.string.set_auto_pair, Prefs.AUTOPAIR, true);
-        toggle(R.string.set_show_ws, Prefs.SHOW_WS, false);
-        toggle(R.string.set_tab_spaces, Prefs.TAB_SPACES, true);
+        toggle(R.string.set_wrap, R.string.dsc_wrap, Prefs.WRAP, Prefs.DEF_WRAP);
+        toggle(R.string.set_line_numbers, R.string.dsc_lines, Prefs.LINES, Prefs.DEF_LINES);
+        toggle(R.string.set_accessory, R.string.dsc_accessory, Prefs.ACCESSORY, true);
+        toggle(R.string.set_auto_indent, R.string.dsc_auto_indent, Prefs.AUTOINDENT, true);
+        toggle(R.string.set_tab_spaces, R.string.dsc_tab_spaces, Prefs.TAB_SPACES, Prefs.DEF_TAB_SPACES);
         slider(R.string.set_tab_size, Prefs.TAB_SIZE, 2, 8, 1, 4, new Fmt() {
             @Override
             public String format(int v) {
                 return String.valueOf(v);
             }
         }, PREVIEW_INDENT);
-        toggle(R.string.set_auto_save, Prefs.AUTOSAVE, false);
+        toggle(R.string.set_show_ws, R.string.dsc_show_ws, Prefs.SHOW_WS, false);
+        toggle(R.string.set_suggest, R.string.dsc_suggest, Prefs.SUGGEST, false);
+        toggle(R.string.set_highlight, R.string.dsc_highlight, Prefs.HIGHLIGHT, true);
+        toggle(R.string.set_auto_pair, R.string.dsc_auto_pair, Prefs.AUTOPAIR, true);
+        toggle(R.string.set_cur_line, R.string.dsc_cur_line, Prefs.CUR_LINE, true);
+        toggle(R.string.set_action_row, R.string.dsc_action_row, Prefs.ACTIONS, false);
+        toggle(R.string.set_status_bar, R.string.dsc_status_bar, Prefs.STATUSBAR, false);
 
         // ----- Tệp và hệ thống -----
         section(R.string.grp_files);
+        toggle(R.string.set_restore, R.string.dsc_restore, Prefs.RESTORE, true);
+        toggle(R.string.set_auto_save, R.string.dsc_autosave, Prefs.AUTOSAVE, false);
+        toggle(R.string.set_backup, R.string.dsc_backup, Prefs.BACKUP, false);
         row(R.string.set_default_enc, p.getString(Prefs.DEFAULT_ENC, "UTF-8"), 0, v -> pickDefaultEncoding());
         row(R.string.set_default_eol, eolName(), 0, v -> pickDefaultEol());
-        toggle(R.string.set_restore, Prefs.RESTORE, true);
-        toggle(R.string.set_root, Prefs.ROOT, false);
+        toggle(R.string.set_root, R.string.dsc_root, Prefs.ROOT, false);
         row(R.string.set_compiler_url, p.getString(Prefs.COMPILER_URL, Prefs.DEFAULT_COMPILER), 0,
                 v -> askText(R.string.set_compiler_url, Prefs.COMPILER_URL, Prefs.DEFAULT_COMPILER, false));
         String tok = p.getString(Prefs.COMPILER_TOKEN, "");
@@ -208,14 +213,33 @@ public class SettingsActivity extends Activity {
         list.addView(r);
     }
 
-    private void toggle(int titleRes, final String key, boolean def) {
-        Switch sw = new Switch(this);
-        sw.setText(titleRes);
-        sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        sw.setPadding(dp(16), dp(14), dp(16), dp(14));
+    /** Dòng bật/tắt: tiêu đề chữ to, mô tả nhỏ màu xám bên dưới, công tắc ở lề phải. */
+    private void toggle(int titleRes, int descRes, final String key, boolean def) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.HORIZONTAL);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(dp(16), dp(12), dp(16), dp(12));
+        r.setBackgroundResource(android.R.drawable.list_selector_background);
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView t = new TextView(this);
+        t.setText(titleRes);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        col.addView(t);
+        TextView d = new TextView(this);
+        d.setText(descRes);
+        d.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        d.setTextColor(0xFF757575);
+        col.addView(d);
+        r.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        final Switch sw = new Switch(this);
         sw.setChecked(p.getBoolean(key, def));
         sw.setOnCheckedChangeListener((b, checked) -> p.edit().putBoolean(key, checked).apply());
-        list.addView(sw);
+        r.addView(sw);
+        r.setOnClickListener(v -> sw.toggle());
+        list.addView(r);
     }
 
     // ---------- Thanh trượt + nút Xong ----------

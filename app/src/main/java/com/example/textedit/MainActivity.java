@@ -41,7 +41,10 @@ import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.inputmethod.InputMethodManager;
+import android.widget.BaseAdapter;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.ListView;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
@@ -93,8 +96,9 @@ public class MainActivity extends Activity {
     private View searchPanel;
     private EditText findInput;
     private EditText replaceInput;
-    private ToggleButton tgCase;
-    private ToggleButton tgRegex;
+    private CheckBox tgCase;
+    private CheckBox tgRegex;
+    private View bgDim;
     private View toolbar;
     private View statusBar;
     private TextView statusPos;
@@ -103,15 +107,15 @@ public class MainActivity extends Activity {
     private HighlightController hl;
     private SearchHighlighter sh;
     private SideDrawer drawer;
-    private ToggleButton tgWord;
+    private CheckBox tgWord;
     private View replaceRow;
     private LinearLayout drawerList;
     private HorizontalScrollView miniBarScroll;
     private LinearLayout miniBarContainer;
 
-    // Mini Bar: 24 ký hiệu theo thứ tự cố định.
+    // Mini Bar: phím Tab + 30 ký hiệu theo thứ tự cố định (khớp bản gốc).
     private static final String[] MINI_SYMBOLS = {"Tab", "{", "}", "(", ")", ";", "/", "\"", "'", "=", "[", "]",
-            "<", ">", "&", "|", "!", "?", ":", "+", "-", "*", "_", "\\"};
+            "<", ">", "&", "|", "!", "?", ":", "+", "-", "*", "_", "\\", "$", "#", "@", "%", "^", "~", "`"};
 
     private static final int REQ_STORAGE = 3;
     private static final int REQ_STORAGE_SETTINGS = 4;
@@ -187,7 +191,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         drawer = (SideDrawer) findViewById(R.id.drawer);
         drawerList = (LinearLayout) findViewById(R.id.drawer_list);
-        tgWord = (ToggleButton) findViewById(R.id.tg_word);
+        tgWord = (CheckBox) findViewById(R.id.tg_word);
         replaceRow = findViewById(R.id.replace_row);
 
         editor = (LineNumberEditText) findViewById(R.id.editor);
@@ -199,8 +203,9 @@ public class MainActivity extends Activity {
         searchPanel = findViewById(R.id.search_panel);
         findInput = (EditText) findViewById(R.id.find_input);
         replaceInput = (EditText) findViewById(R.id.replace_input);
-        tgCase = (ToggleButton) findViewById(R.id.tg_case);
-        tgRegex = (ToggleButton) findViewById(R.id.tg_regex);
+        tgCase = (CheckBox) findViewById(R.id.tg_case);
+        tgRegex = (CheckBox) findViewById(R.id.tg_regex);
+        bgDim = findViewById(R.id.bg_dim);
         toolbar = findViewById(R.id.toolbar);
         miniBarScroll = (HorizontalScrollView) findViewById(R.id.mini_bar_scroll);
         miniBarContainer = (LinearLayout) findViewById(R.id.mini_bar_container);
@@ -359,6 +364,11 @@ public class MainActivity extends Activity {
         }
         MenuItem ro = menu.findItem(R.id.action_readonly);
         if (ro != null) ro.setChecked(d.readOnly);
+        MenuItem wr = menu.findItem(R.id.action_wrap);
+        if (wr != null) wr.setChecked(Prefs.get(this).getBoolean(Prefs.WRAP, Prefs.DEF_WRAP));
+        // "Xem trước" cho HTML/Markdown/CSS, còn lại là "Biên dịch" (chạy online hoặc JavaScript tại chỗ).
+        MenuItem pv = menu.findItem(R.id.action_preview);
+        if (pv != null) pv.setTitle(canPreview() ? R.string.preview : R.string.action_compile);
         return super.onPrepareOptionsMenu(menu);
     }
 
@@ -372,6 +382,8 @@ public class MainActivity extends Activity {
             undo();
         } else if (id == R.id.action_redo) {
             redo();
+        } else if (id == R.id.action_open) {
+            showFileMenu();
         } else if (id == R.id.action_syntax) {
             chooseLanguage();
         } else if (id == R.id.action_stats) {
@@ -380,14 +392,10 @@ public class MainActivity extends Activity {
             insertTimestamp();
         } else if (id == R.id.action_readonly) {
             toggleReadOnly();
-        } else if (id == R.id.action_new) {
-            newTab();
-        } else if (id == R.id.action_open) {
-            pickFile();
-        } else if (id == R.id.action_save) {
-            save();
-        } else if (id == R.id.action_save_as) {
-            saveAs();
+        } else if (id == R.id.action_wrap) {
+            toggleWrap();
+        } else if (id == R.id.action_share) {
+            shareText();
         } else if (id == R.id.action_find) {
             showSearch(false);
         } else if (id == R.id.action_goto) {
@@ -397,15 +405,63 @@ public class MainActivity extends Activity {
         } else if (id == R.id.action_color) {
             pickColor();
         } else if (id == R.id.action_preview) {
-            preview();
-        } else if (id == R.id.action_run_online) {
-            runOnline();
-        } else if (id == R.id.action_settings) {
-            startActivity(new Intent(this, SettingsActivity.class));
+            runFile();
         } else {
             return super.onOptionsItemSelected(item);
         }
         return true;
+    }
+
+    /** Biểu tượng thư mục: Mới / Mở / Lưu / Lưu như… */
+    private void showFileMenu() {
+        View anchor = findViewById(R.id.action_open);
+        if (anchor == null) anchor = drawer;
+        PopupMenu pm = new PopupMenu(this, anchor);
+        pm.getMenu().add(0, 1, 0, R.string.action_new_tab);
+        pm.getMenu().add(0, 2, 1, R.string.action_open);
+        pm.getMenu().add(0, 3, 2, R.string.action_save);
+        pm.getMenu().add(0, 4, 3, R.string.action_save_as);
+        pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
+            @Override
+            public boolean onMenuItemClick(MenuItem it) {
+                switch (it.getItemId()) {
+                    case 1:
+                        newTab();
+                        break;
+                    case 2:
+                        pickFile();
+                        break;
+                    case 3:
+                        save();
+                        break;
+                    default:
+                        saveAs();
+                        break;
+                }
+                return true;
+            }
+        });
+        pm.show();
+    }
+
+    private void toggleWrap() {
+        SharedPreferences p = Prefs.get(this);
+        p.edit().putBoolean(Prefs.WRAP, !p.getBoolean(Prefs.WRAP, Prefs.DEF_WRAP)).apply();
+        applySettings();
+        invalidateOptionsMenu();
+    }
+
+    private void shareText() {
+        CharSequence t = editor.getText();
+        if (t.length() > 300000) {
+            Toast.makeText(this, R.string.share_too_big, Toast.LENGTH_LONG).show();
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType("text/plain");
+        i.putExtra(Intent.EXTRA_SUBJECT, cur().title(getString(R.string.untitled)));
+        i.putExtra(Intent.EXTRA_TEXT, t.toString());
+        startActivity(Intent.createChooser(i, getString(R.string.share_chooser)));
     }
 
     @Override
@@ -732,6 +788,10 @@ public class MainActivity extends Activity {
             tab.addView(t);
             tab.addView(x);
             tabRow.addView(tab);
+            View sep = new View(this); // vạch chia giữa các thẻ
+            sep.setBackgroundColor(dark ? 0x33FFFFFF : 0x22000000);
+            tabRow.addView(sep, new LinearLayout.LayoutParams(Math.max(1, dp(1)),
+                    LinearLayout.LayoutParams.MATCH_PARENT));
         }
         TextView plus = new TextView(this);
         plus.setText("＋");
@@ -758,14 +818,21 @@ public class MainActivity extends Activity {
 
     private void showTabMenu(View anchor, final int idx) {
         PopupMenu pm = new PopupMenu(this, anchor);
-        pm.getMenu().add(0, 1, 0, R.string.tab_close);
-        pm.getMenu().add(0, 2, 1, R.string.tab_close_others).setEnabled(sDocs.size() > 1);
-        pm.getMenu().add(0, 3, 2, R.string.tab_close_all);
+        pm.getMenu().add(0, 4, 0, R.string.action_save);
+        pm.getMenu().add(0, 5, 1, R.string.action_save_as);
+        pm.getMenu().add(0, 1, 2, R.string.tab_close);
+        pm.getMenu().add(0, 2, 3, R.string.tab_close_others).setEnabled(sDocs.size() > 1);
+        pm.getMenu().add(0, 3, 4, R.string.tab_close_all);
         pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(MenuItem item) {
-                if (item.getItemId() == 1) closeTab(idx);
-                else if (item.getItemId() == 2) closeMany(idx);
+                int what = item.getItemId();
+                if (what == 4 || what == 5) {
+                    if (idx != sCur) switchTo(idx);
+                    if (what == 4) save();
+                    else saveAs();
+                } else if (what == 1) closeTab(idx);
+                else if (what == 2) closeMany(idx);
                 else closeMany(-1);
                 return true;
             }
@@ -1100,6 +1167,10 @@ public class MainActivity extends Activity {
         if (sig.equals(appliedSig)) return;
         appliedSig = sig;
 
+        getWindow().setFlags(p.getBoolean(Prefs.FULLSCREEN, false)
+                        ? android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN : 0,
+                android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        applyKeyboardMode(p.getBoolean(Prefs.SUGGEST, false));
         editor.setTypeface(loadTypeface(p));
         editor.setTextSize(TypedValue.COMPLEX_UNIT_SP, p.getInt(Prefs.FONT_SIZE, Prefs.DEFAULT_FONT_SIZE));
         editor.setLineSpacing(0f, Math.max(10, Math.min(20, p.getInt(Prefs.LINE_SPACING, Prefs.DEFAULT_SPACING))) / 10f);
@@ -1108,20 +1179,42 @@ public class MainActivity extends Activity {
         int textColor = p.getInt(Prefs.TEXT_COLOR, Prefs.defaultTextColor(this));
         editor.setTextColor(textColor);
         boolean lightText = HighlightController.isLight(textColor);
-        int base = lightText ? (black ? Color.BLACK : 0xFF1E1E1E) : Color.WHITE;
+        int base = lightText ? (black ? Color.BLACK : 0xFF1E1E1E) : 0xFFFAFAFA;
 
-        int alpha = Math.max(0, Math.min(100, p.getInt(Prefs.OVERLAY, 0))) * 255 / 100;
-        editor.setBackgroundColor(Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base)));
+        String bgType = p.getString(Prefs.BG_TYPE, "none");
+        boolean bgMedia = ("image".equals(bgType) || "video".equals(bgType)) && !p.getString(Prefs.BG_VALUE, "").isEmpty();
+        // Có ảnh/video nền: nền bên ngoài được làm mờ, còn khung chữ bên trong có lớp nền đặc hơn để dễ đọc.
+        int overlayPct = Math.max(0, Math.min(100, p.getInt(Prefs.OVERLAY, bgMedia ? Prefs.MEDIA_OVERLAY : 0)));
+        int alpha = overlayPct * 255 / 100;
+        int panel = Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base));
+        FrameLayout.LayoutParams elp = (FrameLayout.LayoutParams) editor.getLayoutParams();
+        int m = bgMedia ? dp(8) : 0;
+        if (elp.leftMargin != m) {
+            elp.setMargins(m, m, m, m);
+            editor.setLayoutParams(elp);
+        }
+        if (bgMedia) {
+            GradientDrawable card = new GradientDrawable();
+            card.setColor(panel);
+            card.setCornerRadius(dp(10));
+            editor.setBackground(card);
+            bgDim.setBackgroundColor(Color.argb(0x66, Color.red(base), Color.green(base), Color.blue(base)));
+            bgDim.setVisibility(View.VISIBLE);
+        } else {
+            editor.setBackgroundColor(panel);
+            bgDim.setVisibility(View.GONE);
+        }
         editor.setGutterColor(lightText ? (black ? 0xFF0A0A0A : 0xFF262626) : 0xFFF2F2F2);
         editor.setHighlightCurrentLine(p.getBoolean(Prefs.CUR_LINE, true), lightText ? 0x14FFFFFF : 0x14000000);
 
-        editor.setHorizontallyScrolling(!p.getBoolean(Prefs.WRAP, true));
-        editor.setShowLineNumbers(p.getBoolean(Prefs.LINES, false));
+        editor.setHorizontallyScrolling(!p.getBoolean(Prefs.WRAP, Prefs.DEF_WRAP));
+        editor.setShowLineNumbers(p.getBoolean(Prefs.LINES, Prefs.DEF_LINES));
         editor.refreshGutter();
 
         autoIndent = p.getBoolean(Prefs.AUTOINDENT, true);
         autoPair = p.getBoolean(Prefs.AUTOPAIR, true);
-        tabSpaces = p.getBoolean(Prefs.TAB_SPACES, true);
+        tabSpaces = p.getBoolean(Prefs.TAB_SPACES, Prefs.DEF_TAB_SPACES);
+        Backends.backupBeforeWrite = p.getBoolean(Prefs.BACKUP, false);
         autoSave = p.getBoolean(Prefs.AUTOSAVE, false);
         restoreEnabled = p.getBoolean(Prefs.RESTORE, true);
         tabSize = Math.max(1, p.getInt(Prefs.TAB_SIZE, 4));
@@ -1137,7 +1230,7 @@ public class MainActivity extends Activity {
         statusEnc.setTextColor(barFg);
         tintToolbar(barFg);
         toolbar.setVisibility(p.getBoolean(Prefs.ACTIONS, false) ? View.VISIBLE : View.GONE);
-        miniBarScroll.setBackgroundColor(black ? 0xFF000000 : dark ? 0xFF252526 : 0xFFE9ECEF);
+        miniBarScroll.setBackgroundColor(black ? 0xFF000000 : dark ? 0xFF252526 : 0xFFECEFF1);
         tintMiniBar(barFg);
         miniBarScroll.setVisibility(p.getBoolean(Prefs.ACCESSORY, true) ? View.VISIBLE : View.GONE);
         statusBar.setVisibility(p.getBoolean(Prefs.STATUSBAR, false) ? View.VISIBLE : View.GONE);
@@ -1223,11 +1316,44 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override
                     public void run() {
-                        if (bmp != null) bgImage.setImageBitmap(bmp);
+                        if (bmp != null) bgImage.setImageBitmap(blurred(bmp));
                     }
                 });
             }
         }).start();
+    }
+
+    /**
+     * Làm mờ ảnh nền: thu nhỏ rất nhiều rồi phóng to lại có lọc mượt (rẻ, chạy mọi đời máy, không cần thư viện).
+     * Ảnh nền chỉ là phông mờ phía sau, chữ nằm trên khung nền riêng nên vẫn dễ đọc.
+     */
+    private static Bitmap blurred(Bitmap src) {
+        try {
+            int w = Math.max(1, src.getWidth() / 24);
+            int h = Math.max(1, src.getHeight() / 24);
+            Bitmap small = Bitmap.createScaledBitmap(src, w, h, true);
+            Bitmap tiny = Bitmap.createScaledBitmap(small, Math.max(1, w / 2), Math.max(1, h / 2), true);
+            return Bitmap.createScaledBitmap(tiny, src.getWidth() / 2, src.getHeight() / 2, true);
+        } catch (Throwable t) {
+            return src;
+        }
+    }
+
+    private int keyboardMode = -1;
+
+    /**
+     * Đề xuất bàn phím TẮT (mặc định): bàn phím không gạch chân đỏ, không tự sửa từ, không dò chính tả khi gõ code
+     * nên nhẹ hơn. Cố ý không dùng kiểu "mật khẩu hiển thị" vì nó làm hỏng gõ tiếng Việt (Telex/VNI) trên nhiều bàn phím.
+     */
+    private void applyKeyboardMode(boolean suggestions) {
+        int mode = suggestions ? 1 : 0;
+        if (mode == keyboardMode) return;
+        keyboardMode = mode;
+        int type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
+        if (!suggestions) type |= InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        editor.setInputType(type);
+        InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (imm != null && editor.hasFocus()) imm.restartInput(editor);
     }
 
     private Bitmap decodeSampled(Uri uri, int w, int h) {
@@ -1647,6 +1773,11 @@ public class MainActivity extends Activity {
                             public void onOpen(List<File> files) {
                                 for (File f : files) openBackend(new Backends.Local(f));
                             }
+                        }, new Runnable() {
+                            @Override
+                            public void run() {
+                                pickFileAt(null);
+                            }
                         });
             }
         });
@@ -1919,6 +2050,11 @@ public class MainActivity extends Activity {
                             public void onSave(File f) {
                                 doSave(cur(), new Backends.Local(f), null);
                             }
+                        }, new Runnable() {
+                            @Override
+                            public void run() {
+                                saveAsDevice();
+                            }
                         });
             }
         });
@@ -2051,28 +2187,79 @@ public class MainActivity extends Activity {
     // Bảng mã
     // =====================================================================
 
+    /** Danh sách bảng mã (chấm tròn đánh dấu bảng mã hiện tại); chọn bảng mã khác thì hỏi Tải lại hay Chuyển đổi. */
     private void showEncodingDialog() {
         final Doc d = cur();
-        String[] items = {
-                getString(R.string.enc_reopen),
-                getString(R.string.enc_save_as),
-                getString(R.string.enc_bom, d.bom ? "ON" : "OFF"),
-                getString(R.string.enc_eol, Eol.label(d.eol))};
+        final List<String> names = Encodings.choices();
+        int checked = -1;
+        for (int i = 0; i < names.size(); i++) {
+            try {
+                if (Encodings.forName(names.get(i)).equals(d.charset)) {
+                    checked = i;
+                    break;
+                }
+            } catch (RuntimeException ignored) {
+                // tên không dùng được trên máy này
+            }
+        }
         new AlertDialog.Builder(this)
                 .setTitle(getString(R.string.action_encoding) + ": " + d.encodingLabel())
-                .setItems(items, new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface di, int which) {
-                        if (which == 0) pickEncoding(true);
-                        else if (which == 1) pickEncoding(false);
-                        else if (which == 3) pickEol();
-                        else {
-                            d.bom = !d.bom;
-                            d.encodingChanged = true;
-                            afterEncodingChange();
-                        }
-                    }
-                })
+                .setSingleChoiceItems(names.toArray(new String[0]), checked,
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface di, int which) {
+                                di.dismiss();
+                                chooseEncoding(names.get(which));
+                            }
+                        })
+                .setPositiveButton(getString(R.string.enc_bom, d.bom ? "ON" : "OFF"),
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface di, int w) {
+                                d.bom = !d.bom;
+                                d.encodingChanged = true;
+                                afterEncodingChange();
+                            }
+                        })
+                .setNeutralButton(getString(R.string.enc_eol, Eol.label(d.eol)),
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface di, int w) {
+                                pickEol();
+                            }
+                        })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void chooseEncoding(String name) {
+        final Charset cs = Encodings.forName(name);
+        final Doc d = cur();
+        if (cs.equals(d.charset)) return;
+        final Runnable convert = new Runnable() {
+            @Override
+            public void run() {
+                d.charset = cs;
+                d.bom = false;
+                d.encodingChanged = true;
+                afterEncodingChange();
+            }
+        };
+        if (d.backend == null) {
+            convert.run();
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(cs.name())
+                .setItems(new String[]{getString(R.string.enc_reload, cs.name()),
+                                getString(R.string.enc_convert, cs.name())},
+                        new android.content.DialogInterface.OnClickListener() {
+                            @Override
+                            public void onClick(android.content.DialogInterface di, int which) {
+                                if (which == 0) reopenWith(cs);
+                                else convert.run();
+                            }
+                        })
                 .show();
     }
 
@@ -2100,27 +2287,6 @@ public class MainActivity extends Activity {
         updateTitle();
         updateStatus();
         renderTabs();
-    }
-
-    private void pickEncoding(final boolean reopen) {
-        final List<String> names = Encodings.choices();
-        new AlertDialog.Builder(this)
-                .setTitle(reopen ? R.string.enc_reopen : R.string.enc_save_as)
-                .setItems(names.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface di, int which) {
-                        Charset cs = Encodings.forName(names.get(which));
-                        if (reopen) reopenWith(cs);
-                        else {
-                            Doc d = cur();
-                            d.charset = cs;
-                            d.bom = false;
-                            d.encodingChanged = true;
-                            afterEncodingChange();
-                        }
-                    }
-                })
-                .show();
     }
 
     /** Đọc lại file từ nguồn và giải mã bằng bảng mã đã chọn. */
@@ -2402,16 +2568,20 @@ public class MainActivity extends Activity {
                 int bytes = (Integer) r[1];
                 TextStats ss = (TextStats) r[2];
                 StringBuilder sb = new StringBuilder();
-                sb.append(d.title(getString(R.string.untitled))).append('\n')
-                        .append(d.encodingLabel()).append("\n\n");
-                sb.append(getString(R.string.stats_cursor, caretLine, totalLines, caretCol)).append('\n');
-                sb.append(getString(R.string.stats_body, st.lines, st.words, st.chars, st.charsNoSpace,
+                String path;
+                if (d.backend == null) path = getString(R.string.prop_no_path);
+                else if (d.backend instanceof Backends.Local) path = ((Backends.Local) d.backend).file.getAbsolutePath();
+                else if (d.backend instanceof Backends.Root) path = ((Backends.Root) d.backend).path;
+                else path = String.valueOf(d.backend.name());
+                sb.append(getString(R.string.props_body, path, d.charset.name() + (d.bom ? " BOM" : ""),
+                        Eol.label(d.eol), st.lines, st.words, st.chars,
                         android.text.format.Formatter.formatShortFileSize(MainActivity.this, bytes), bytes));
+                sb.append("\n\n").append(getString(R.string.stats_cursor, caretLine, totalLines, caretCol));
                 if (ss != null) {
                     sb.append("\n\n").append(getString(R.string.stats_selection, ss.chars, ss.words, ss.lines));
                 }
                 new AlertDialog.Builder(MainActivity.this)
-                        .setTitle(R.string.action_stats)
+                        .setTitle(R.string.action_props)
                         .setMessage(sb.toString())
                         .setPositiveButton(R.string.close, null)
                         .show();
@@ -2419,12 +2589,29 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Hộp thoại chọn kiểu ngày giờ (hiện sẵn giá trị tại thời điểm bấm), chọn dòng nào chèn dòng đó. */
     private void insertTimestamp() {
-        int a = Math.max(0, Math.min(editor.getSelectionStart(), editor.getSelectionEnd()));
-        int b = Math.max(0, Math.max(editor.getSelectionStart(), editor.getSelectionEnd()));
-        String ts = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(new Date());
-        edit(a, b, ts);
-        editor.setSelection(a + ts.length());
+        final Date now = new Date();
+        final String[] pats = {"yyyy-MM-dd", "HH:mm:ss", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ssZ", "dd/MM/yyyy",
+                "MM/dd/yyyy", "dd/MM/yyyy HH:mm", "EEEE, d MMMM yyyy", "yyyyMMdd_HHmmss", "@epoch"};
+        final String[] vals = new String[pats.length];
+        for (int i = 0; i < pats.length; i++) {
+            vals[i] = pats[i].equals("@epoch") ? String.valueOf(now.getTime() / 1000)
+                    : new SimpleDateFormat(pats[i], Locale.getDefault()).format(now);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.dt_title)
+                .setItems(vals, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface di, int which) {
+                        if (blockedByReadOnly()) return;
+                        int a = Math.max(0, Math.min(editor.getSelectionStart(), editor.getSelectionEnd()));
+                        int b = Math.max(0, Math.max(editor.getSelectionStart(), editor.getSelectionEnd()));
+                        edit(a, b, vals[which]);
+                        editor.setSelection(a + vals[which].length());
+                    }
+                })
+                .show();
     }
 
     private void toggleReadOnly() {
@@ -2485,92 +2672,206 @@ public class MainActivity extends Activity {
     private void refreshDrawer() {
         if (drawerList == null) return;
         int fg = dark ? 0xFFE0E0E0 : 0xFF212121;
-        int sub = dark ? 0xFF9E9E9E : 0xFF757575;
         int bg = black ? 0xFF000000 : dark ? 0xFF2B2B2B : 0xFFFFFFFF;
         findViewById(R.id.drawer_panel).setBackgroundColor(bg);
         drawerList.removeAllViews();
 
+        // Đầu ngăn kéo: nền #2B3A42, cây bút chì trắng và tên app.
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.VERTICAL);
+        head.setBackgroundColor(black ? 0xFF000000 : 0xFF2B3A42);
+        head.setPadding(dp(20), dp(40), dp(20), dp(18));
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.ic_pencil);
+        head.addView(logo, new LinearLayout.LayoutParams(dp(44), dp(44)));
         TextView title = new TextView(this);
         title.setText(R.string.app_name);
-        title.setTextColor(fg);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setPadding(dp(20), dp(28), dp(20), dp(12));
-        drawerList.addView(title);
+        title.setPadding(0, dp(10), 0, 0);
+        head.addView(title);
+        drawerList.addView(head);
 
-        drawerHeader(R.string.drawer_recent, sub);
-        final List<Recent.Entry> recents = Recent.list(this);
-        if (recents.isEmpty()) {
-            TextView none = new TextView(this);
-            none.setText(R.string.drawer_recent_empty);
-            none.setTextColor(sub);
-            none.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            none.setPadding(dp(20), dp(6), dp(20), dp(10));
-            drawerList.addView(none);
-        } else {
-            int shown = Math.min(8, recents.size());
-            for (int i = 0; i < shown; i++) {
-                final Recent.Entry e = recents.get(i);
-                drawerItem((e.type.equals("root") ? "⚙ " : "") + e.name, fg, new Runnable() {
-                    @Override
-                    public void run() {
-                        openRecent(e);
-                    }
-                });
+        // Nhóm 1
+        drawerItem("\uD83D\uDD52", getString(R.string.drawer_recent), fg, new Runnable() {
+            @Override
+            public void run() {
+                showRecentDialog();
             }
-            drawerItem(getString(R.string.drawer_clear), sub, new Runnable() {
-                @Override
-                public void run() {
-                    Recent.clear(MainActivity.this);
-                    refreshDrawer();
-                }
-            }, false);
-        }
+        });
+        drawerDivider();
 
-        drawerHeader(R.string.drawer_storage, sub);
-        drawerItem(getString(R.string.drawer_internal), fg, new Runnable() {
+        // Nhóm 2: bộ nhớ máy
+        drawerItem("\uD83D\uDCF1", getString(R.string.drawer_internal), fg, new Runnable() {
             @Override
             public void run() {
                 browseLocal(LocalFiles.primary());
             }
         });
-        drawerItem(getString(R.string.drawer_sd), fg, new Runnable() {
+        drawerItem("\uD83D\uDCBE", getString(R.string.drawer_sd), fg, new Runnable() {
             @Override
             public void run() {
                 openSdCard();
             }
         });
-        drawerItem(getString(R.string.drawer_root), fg, new Runnable() {
+        drawerItem("#", getString(R.string.drawer_root), fg, new Runnable() {
             @Override
             public void run() {
                 openRoot();
             }
         });
-        drawerItem(getString(R.string.drawer_system_picker), fg, new Runnable() {
+        drawerDivider();
+
+        // Nhóm 3: mạng và đám mây
+        drawerItem("\uD83D\uDDA5", getString(R.string.drawer_ftp), fg, server(0));
+        drawerItem("\uD83D\uDD11", getString(R.string.drawer_sftp), fg, server(2));
+        drawerItem("\uD83D\uDC19", getString(R.string.drawer_github), fg, server(3));
+        drawerItem("\uD83E\uDD8A", getString(R.string.drawer_gitlab), fg, server(4));
+        drawerItem("\u2601", getString(R.string.drawer_drive), fg, cloud("com.google.android.apps.docs", R.string.drawer_drive));
+        drawerItem("\u2601", getString(R.string.drawer_dropbox), fg, cloud("com.dropbox.android", R.string.drawer_dropbox));
+        drawerItem("\u2601", getString(R.string.drawer_onedrive), fg, cloud("com.microsoft.skydrive", R.string.drawer_onedrive));
+        drawerItem("\uD83D\uDDC2", getString(R.string.drawer_system_picker), fg, new Runnable() {
             @Override
             public void run() {
                 pickFileAt(null);
             }
         });
+        drawerDivider();
 
-        drawerHeader(R.string.drawer_cloud, sub);
-        drawerItem(getString(R.string.drawer_drive), fg, cloud("com.google.android.apps.docs", R.string.drawer_drive));
-        drawerItem(getString(R.string.drawer_dropbox), fg, cloud("com.dropbox.android", R.string.drawer_dropbox));
-        drawerItem(getString(R.string.drawer_onedrive), fg, cloud("com.microsoft.skydrive", R.string.drawer_onedrive));
-
-        drawerHeader(R.string.drawer_servers, sub);
-        drawerItem(getString(R.string.drawer_ftp), fg, server(0));
-        drawerItem(getString(R.string.drawer_sftp), fg, server(2));
-        drawerItem(getString(R.string.drawer_github), fg, server(3));
-        drawerItem(getString(R.string.drawer_gitlab), fg, server(4));
-
-        drawerHeader(R.string.action_settings, sub);
-        drawerItem(getString(R.string.action_settings), fg, new Runnable() {
+        // Nhóm 4
+        drawerItem("\u2699", getString(R.string.action_settings), fg, new Runnable() {
             @Override
             public void run() {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             }
         });
+        drawerItem("\u2139", getString(R.string.drawer_about), fg, new Runnable() {
+            @Override
+            public void run() {
+                showAbout();
+            }
+        });
+    }
+
+    private void showAbout() {
+        String ver = "";
+        try {
+            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception ignored) {
+            // không có số phiên bản thì để trống
+        }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.about_title)
+                .setMessage(getString(R.string.about_body, ver == null ? "" : ver))
+                .setPositiveButton(R.string.close, null)
+                .show();
+    }
+
+    /** Danh sách file gần đây: tên file chữ to, đường dẫn chữ nhỏ màu xám, biểu tượng thùng rác để xóa sạch. */
+    private void showRecentDialog() {
+        final List<Recent.Entry> recents = Recent.list(this);
+        final int fg = dark ? 0xFFE0E0E0 : 0xFF212121;
+        final int sub = dark ? 0xFF9E9E9E : 0xFF757575;
+        final AlertDialog[] dlg = new AlertDialog[1];
+
+        LinearLayout titleRow = new LinearLayout(this);
+        titleRow.setOrientation(LinearLayout.HORIZONTAL);
+        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        titleRow.setPadding(dp(24), dp(12), dp(8), dp(8));
+        TextView tt = new TextView(this);
+        tt.setText(R.string.recent_title);
+        tt.setTextColor(fg);
+        tt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        titleRow.addView(tt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView trash = new TextView(this);
+        trash.setText("\uD83D\uDDD1");
+        trash.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        trash.setGravity(Gravity.CENTER);
+        trash.setPadding(dp(12), dp(8), dp(12), dp(8));
+        trash.setContentDescription(getString(R.string.drawer_clear));
+        trash.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                Recent.clear(MainActivity.this);
+                if (dlg[0] != null) dlg[0].dismiss();
+            }
+        });
+        titleRow.addView(trash);
+
+        View body;
+        if (recents.isEmpty()) {
+            TextView none = new TextView(this);
+            none.setText(R.string.drawer_recent_empty);
+            none.setTextColor(sub);
+            none.setPadding(dp(24), dp(16), dp(24), dp(16));
+            body = none;
+        } else {
+            ListView lv = new ListView(this);
+            lv.setAdapter(new BaseAdapter() {
+                @Override
+                public int getCount() {
+                    return recents.size();
+                }
+
+                @Override
+                public Object getItem(int position) {
+                    return recents.get(position);
+                }
+
+                @Override
+                public long getItemId(int position) {
+                    return position;
+                }
+
+                @Override
+                public View getView(int position, View convert, android.view.ViewGroup parent) {
+                    Recent.Entry e = recents.get(position);
+                    LinearLayout row = new LinearLayout(MainActivity.this);
+                    row.setOrientation(LinearLayout.VERTICAL);
+                    row.setPadding(dp(24), dp(10), dp(24), dp(10));
+                    TextView n = new TextView(MainActivity.this);
+                    n.setText(e.name);
+                    n.setTextColor(fg);
+                    n.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                    n.setSingleLine(true);
+                    n.setEllipsize(TextUtils.TruncateAt.END);
+                    TextView p = new TextView(MainActivity.this);
+                    p.setText(recentPath(e));
+                    p.setTextColor(sub);
+                    p.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                    p.setSingleLine(true);
+                    p.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+                    row.addView(n);
+                    row.addView(p);
+                    return row;
+                }
+            });
+            lv.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+                @Override
+                public void onItemClick(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                    if (dlg[0] != null) dlg[0].dismiss();
+                    openRecent(recents.get(position));
+                }
+            });
+            body = lv;
+        }
+        dlg[0] = new AlertDialog.Builder(this)
+                .setCustomTitle(titleRow)
+                .setView(body)
+                .setNegativeButton(R.string.close, null)
+                .create();
+        dlg[0].show();
+    }
+
+    private static String recentPath(Recent.Entry e) {
+        try {
+            if ("saf".equals(e.type)) return Uri.decode(e.ref);
+            File parent = new File(e.ref).getParentFile();
+            return parent == null ? e.ref : parent.getPath();
+        } catch (RuntimeException ex) {
+            return e.ref;
+        }
     }
 
     private Runnable server(final int type) {
@@ -2600,39 +2901,43 @@ public class MainActivity extends Activity {
         };
     }
 
-    private void drawerHeader(int textRes, int color) {
-        TextView h = new TextView(this);
-        h.setText(textRes);
-        h.setTextColor(color);
-        h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        h.setTypeface(Typeface.DEFAULT_BOLD);
-        h.setAllCaps(true);
-        h.setPadding(dp(20), dp(18), dp(20), dp(4));
-        drawerList.addView(h);
+    private void drawerDivider() {
+        View v = new View(this);
+        v.setBackgroundColor(dark ? 0x33FFFFFF : 0x1F000000);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1)));
+        lp.topMargin = dp(6);
+        lp.bottomMargin = dp(6);
+        drawerList.addView(v, lp);
     }
 
-    private void drawerItem(String text, int color, Runnable action) {
-        drawerItem(text, color, action, true);
-    }
-
-    private void drawerItem(String text, int color, final Runnable action, boolean closeDrawer) {
+    private void drawerItem(String icon, String text, int color, final Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(20), dp(13), dp(20), dp(13));
+        row.setBackgroundResource(android.R.drawable.list_selector_background);
+        TextView ic = new TextView(this);
+        ic.setText(icon);
+        ic.setTextColor(color);
+        ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        ic.setGravity(Gravity.CENTER);
+        row.addView(ic, new LinearLayout.LayoutParams(dp(32), LinearLayout.LayoutParams.WRAP_CONTENT));
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-        t.setPadding(dp(20), dp(12), dp(20), dp(12));
-        t.setBackgroundResource(android.R.drawable.list_selector_background);
-        final boolean close = closeDrawer;
-        t.setOnClickListener(new View.OnClickListener() {
+        t.setPadding(dp(14), 0, 0, 0);
+        row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (close) drawer.close();
+                drawer.close();
                 action.run();
             }
         });
-        drawerList.addView(t);
+        drawerList.addView(row);
     }
 
     private void openRecent(Recent.Entry e) {
@@ -2654,7 +2959,7 @@ public class MainActivity extends Activity {
     }
 
     // =====================================================================
-    // Mini Bar: 24 ký hiệu lập trình
+    // Mini Bar: Tab + 30 ký hiệu lập trình
     // =====================================================================
 
     private void buildMiniBar() {

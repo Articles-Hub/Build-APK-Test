@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Thanh trên: 4 biểu tượng (Tệp, Hoàn tác, Làm lại, ⋮) -->
     <item
         android:id="@+id/action_open"
         android:icon="@drawable/ic_folder"
@@ -15,23 +16,26 @@
         android:icon="@drawable/ic_redo"
         android:showAsAction="always"
         android:title="@string/tb_redo" />
-    <item
-        android:id="@+id/action_save"
-        android:icon="@drawable/ic_save"
-        android:showAsAction="always"
-        android:title="@string/action_save" />
-    <item
-        android:id="@+id/action_new"
-        android:showAsAction="never"
-        android:title="@string/action_new_tab" />
-    <item
-        android:id="@+id/action_save_as"
-        android:showAsAction="never"
-        android:title="@string/action_save_as" />
+
+    <!-- Menu ⋮ -->
     <item
         android:id="@+id/action_find"
         android:showAsAction="never"
         android:title="@string/action_find" />
+    <item
+        android:id="@+id/action_preview"
+        android:showAsAction="never"
+        android:title="@string/preview" />
+    <item
+        android:id="@+id/action_readonly"
+        android:checkable="true"
+        android:showAsAction="never"
+        android:title="@string/action_readonly" />
+    <item
+        android:id="@+id/action_wrap"
+        android:checkable="true"
+        android:showAsAction="never"
+        android:title="@string/action_wrap" />
     <item
         android:id="@+id/action_goto"
         android:showAsAction="never"
@@ -45,18 +49,6 @@
         android:showAsAction="never"
         android:title="@string/action_syntax" />
     <item
-        android:id="@+id/action_stats"
-        android:showAsAction="never"
-        android:title="@string/action_stats" />
-    <item
-        android:id="@+id/action_preview"
-        android:showAsAction="never"
-        android:title="@string/preview" />
-    <item
-        android:id="@+id/action_run_online"
-        android:showAsAction="never"
-        android:title="@string/action_run_online" />
-    <item
         android:id="@+id/action_color"
         android:showAsAction="never"
         android:title="@string/action_color" />
@@ -65,12 +57,11 @@
         android:showAsAction="never"
         android:title="@string/action_timestamp" />
     <item
-        android:id="@+id/action_readonly"
-        android:checkable="true"
+        android:id="@+id/action_stats"
         android:showAsAction="never"
-        android:title="@string/action_readonly" />
+        android:title="@string/action_props" />
     <item
-        android:id="@+id/action_settings"
+        android:id="@+id/action_share"
         android:showAsAction="never"
-        android:title="@string/action_settings" />
+        android:title="@string/action_share" />
 </menu>
