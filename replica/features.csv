@@ -1,0 +1,82 @@
+feature,area,priority,original,clone,notes
+Editor tabs (multiple files),tabs,must,yes,yes,"Có thẻ, dấu *, menu thẻ, đóng các thẻ khác"
+Preview tab (chạm 1 lần mở thẻ nháp in nghiêng),tabs,could,yes,no,Ít hợp màn hình nhỏ
+Ghim thẻ (pin tab),tabs,could,yes,no,
+Danh sách Open Editors,tabs,should,yes,partial,Thẻ có thanh ngang; chưa có danh sách dọc trong ngăn kéo
+Chia đôi trình soạn thảo (split editor),layout,could,yes,no,Chỉ hợp máy tính bảng/xoay ngang
+"Zen mode (ẩn mọi thanh, toàn màn hình)",layout,should,yes,partial,Có Toàn màn hình trong Cài đặt; chưa có nút bật nhanh ẩn thanh
+Breadcrumbs (đường dẫn + ký hiệu tại con trỏ),layout,could,yes,no,Cần bộ phân tích ký hiệu
+Minimap,layout,could,yes,no,Tốn chỗ trên điện thoại; thanh cuộn nhanh đã thay vai trò
+Sticky scroll (ghim tiêu đề phạm vi),layout,could,yes,no,
+Indent guides (vạch thụt lề),editor,should,yes,no,"Vẽ trong onDraw, tính theo dòng nhìn thấy"
+Bracket pair colorization,editor,could,yes,no,Cần bộ lexer biết cặp ngoặc
+Highlight cú pháp,editor,must,yes,yes,"126 ngôn ngữ, bộ tô tự viết"
+Số dòng,editor,must,yes,yes,"Cột cố định, có vạch chia"
+Tô dòng hiện tại,editor,should,yes,yes,
+Hiện khoảng trắng (render whitespace),editor,should,yes,yes,
+"Word wrap (bật/tắt, Alt+Z)",editor,must,yes,yes,Mặc định tắt
+Thước cột (editor.rulers),editor,could,yes,no,
+Tự đóng ngoặc/nháy,editor,must,yes,yes,Auto-pair + bọc vùng chọn
+Tự thụt lề khi xuống dòng,editor,must,yes,yes,
+"Tab chèn dấu cách hay ký tự Tab, cỡ Tab",editor,must,yes,yes,Cài đặt
+Tự nhận thụt lề của file và hiện ở thanh trạng thái,editor,should,yes,no,Có thể chuyển Tab↔dấu cách
+Chuyển thụt lề Tab ↔ dấu cách (Convert Indentation),editor,should,yes,no,
+Chế độ ghi đè (Overtype),editor,could,yes,no,Hiếm dùng trên điện thoại
+Nhiều con trỏ (multi-cursor),editing,should,yes,no,Alt+Click; trên cảm ứng cần nút/ cử chỉ riêng
+Chọn lần xuất hiện kế tiếp (Ctrl+D),editing,should,yes,no,Nên có nút trong menu chọn
+Chọn mọi lần xuất hiện (Ctrl+Shift+L),editing,should,yes,no,
+Chọn cột (box selection),editing,could,yes,no,
+Mở rộng/thu hẹp vùng chọn theo cú pháp,editing,could,yes,no,
+"Di chuyển / nhân đôi / xóa dòng (Alt+↑↓, Shift+Alt+↑↓, Ctrl+Shift+K)",editing,must,yes,no,Rất cần trên điện thoại: nút ở thanh công cụ
+Chú thích/bỏ chú thích dòng (Ctrl+/),editing,must,yes,no,Theo ngôn ngữ đang chọn
+Gập mã (folding),editing,should,yes,no,Cần phạm vi theo thụt lề hoặc ngoặc
+Gập tất cả / mở tất cả / gập vùng #region,editing,could,yes,no,
+Hoàn tác / làm lại,editing,must,yes,yes,Không giới hạn
+Format document / selection,editing,could,yes,no,Cần trình định dạng theo ngôn ngữ
+Snippets (mã mẫu),editing,should,yes,no,Có thể làm danh sách snippet đơn giản theo ngôn ngữ
+Emmet,editing,could,yes,no,Chỉ HTML/CSS
+Tìm trong file (Find widget),search,must,yes,yes,
+Find: Match Case / Whole Word / Regex,search,must,yes,yes,3 ô chọn
+Find: Preserve Case khi thay thế,search,could,yes,no,
+Find: Tìm trong vùng chọn,search,should,yes,no,
+Find: xuống dòng trong ô tìm (Ctrl+Enter),search,could,yes,no,
+Thay thế regex với \u \U \l \L và $1,search,could,yes,partial,Có $1; chưa có đổi hoa/thường
+Tô mọi kết quả tìm và đánh dấu trên thanh cuộn,search,should,yes,partial,Tô có; chưa đánh dấu trên thanh cuộn
+Tìm trong nhiều file/thư mục (Ctrl+Shift+F),search,should,yes,no,Cần duyệt thư mục; có trình duyệt file nội bộ
+Thay thế trong nhiều file,search,could,yes,no,
+Nhảy tới dòng (Ctrl+G),navigation,must,yes,yes,dòng hoặc dòng:cột
+Quick Open (Ctrl+P: mở file theo tên mờ),navigation,should,yes,no,Tìm trong file đã mở và file gần đây
+Command Palette (Ctrl+Shift+P),navigation,should,yes,no,Gom mọi lệnh vào một ô tìm; thay cho menu dài
+Tìm ký hiệu trong file (Ctrl+Shift+O) / Outline,navigation,could,yes,no,Cần phân tích ký hiệu theo ngôn ngữ
+Tìm ký hiệu cả workspace (Ctrl+T),navigation,could,yes,no,
+Danh sách file gần đây,navigation,must,yes,yes,Ngăn kéo > Recent
+Explorer: tạo/xóa/đổi tên/kéo thả file và thư mục,files,must,yes,partial,Có tạo thư mục; chưa đổi tên/xóa trong trình duyệt file
+"Explorer: chọn nhiều file, lọc cây",files,could,yes,partial,Chọn nhiều bằng nhấn giữ; chưa có lọc
+Mở thư mục như workspace (cây thư mục ở thanh bên),files,should,yes,no,Hiện chỉ có trình duyệt file dạng hộp thoại
+Ẩn file theo files.exclude / hiện file ẩn,files,should,yes,yes,Công tắc hiện file ẩn
+Local History / Timeline (khôi phục bản cũ khi lưu),files,should,yes,no,Lưu bản chụp mỗi lần lưu; hợp với Tạo bản .bak
+So sánh hai file (diff),files,could,yes,no,
+Tự lưu (off/afterDelay/onFocusChange),files,must,yes,partial,Có Tự lưu khi thoát/đóng thẻ; chưa có theo độ trễ
+Hot exit: giữ nội dung chưa lưu qua lần mở lại,files,must,yes,yes,Nhớ tập tin đang mở
+Bảng mã (Reopen/Save with Encoding) từ thanh trạng thái,files,must,yes,yes,
+Kiểu xuống dòng LF/CRLF từ thanh trạng thái,files,must,yes,yes,
+Mở file/thư mục cục bộ qua File System Access API,files,must,yes,yes,Trên Android thay bằng trình duyệt file riêng + SAF
+Mở kho GitHub (vscode.dev/github/org/repo) và lưu thành commit,remote,should,yes,yes,GitHub/GitLab qua token
+Azure Repos,remote,could,yes,no,
+"Source Control: stage, diff, commit, nhánh",remote,could,yes,partial,Chỉ commit thẳng 1 file khi lưu
+Remote Tunnels / Continue Working On,remote,skip,yes,no,Phụ thuộc hạ tầng Microsoft
+FTP/SFTP,remote,should,no,yes,"Có sẵn ở app, vscode.dev gốc không có"
+"Settings UI: tìm kiếm, nhóm Commonly Used, dấu mục đã đổi",settings,should,yes,partial,"3 nhóm, có mô tả; chưa có ô tìm"
+Settings: phạm vi User/Workspace,settings,could,yes,no,
+Đổi theme màu (Light/Dark/High contrast),settings,must,yes,yes,"Sáng, Tối, Đen AMOLED; chưa có tương phản cao"
+Phím tắt tùy chỉnh (Keyboard Shortcuts),settings,could,yes,no,Có phím tắt cố định cho bàn phím ngoài
+Settings Sync,settings,skip,yes,no,Cần tài khoản/đám mây riêng
+Trung tâm thông báo (chuông),ui,could,yes,no,Dùng Toast hiện tại
+"Thanh trạng thái (vị trí, ngôn ngữ, bảng mã, EOL, thụt lề)",ui,must,yes,yes,"Ẩn mặc định, bật ở Cài đặt"
+Extensions (marketplace),extensions,skip,yes,no,Không khả thi; chỉ giữ theme và snippet nội bộ
+Terminal tích hợp / Debugger,tools,skip,no,no,vscode.dev gốc cũng không có
+Chạy mã online (Judge0),tools,should,no,yes,38 ngôn ngữ; không có ở vscode.dev
+Xem trước HTML/SVG/Markdown,tools,should,yes,yes,Preview
+Chia sẻ nội dung file,tools,should,no,yes,
+Mini Bar ký hiệu cho bàn phím ảo,mobile,must,no,yes,Tab + 30 ký hiệu; chỉ có trên di động
+"Cuộn nhanh, cuộn có quán tính",mobile,must,no,yes,
