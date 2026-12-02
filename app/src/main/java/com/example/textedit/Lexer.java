@@ -9,7 +9,22 @@ import java.util.Locale;
 final class Lexer {
 
     static final int KW = 1, STR = 2, COM = 3, NUM = 4, TAG = 5, ATTR = 6, META = 7,
-            HEAD = 8, TYPE = 9, ADD = 10, DEL = 11;
+            HEAD = 8, TYPE = 9, ADD = 10, DEL = 11,
+            CTRL = 12,   // từ khóa điều khiển luồng: if, then, else, end, return, for, while...
+            FUNC = 13;   // tên hàm / phương thức đang được gọi: GetService(, pcall(, loadstring(
+
+    /** Số lớp token (để cấp mảng bảng màu). */
+    static final int CLASS_COUNT = 14;
+
+    /**
+     * Từ khóa điều khiển luồng (tô tím); chỉ áp dụng cho từ đã là từ khóa của ngôn ngữ đó.
+     * Các từ khóa còn lại (local, function, not, and, or, var, let, class...) là "khai báo" (tô xanh).
+     */
+    private static final java.util.HashSet<String> CONTROL = new java.util.HashSet<>(java.util.Arrays.asList(
+            "if", "then", "else", "elseif", "elif", "end", "return", "for", "foreach", "while", "do", "break",
+            "continue", "repeat", "until", "switch", "case", "default", "goto", "try", "catch", "finally",
+            "throw", "yield", "unless", "when", "in", "fi", "esac", "done", "endif", "endfor", "endwhile",
+            "begin", "rescue", "ensure", "loop", "match", "except", "raise", "pass"));
 
     static final class Tokens {
         int[] a = new int[256];
@@ -233,7 +248,9 @@ final class Lexer {
                     String w = s.substring(i, j);
                     if (L.ci) w = w.toLowerCase(Locale.ROOT);
                     if (L.kw.contains(w)) {
-                        t.add(i, j, Lexer.KW);
+                        t.add(i, j, CONTROL.contains(w) ? Lexer.CTRL : Lexer.KW);
+                    } else if (j < to && s.charAt(j) == '(') {
+                        t.add(i, j, Lexer.FUNC); // tên liền với '(' = đang gọi hoặc khai báo hàm
                     } else if (L.types && Character.isUpperCase(c) && len > 1 && hasLower(s, i, j)) {
                         t.add(i, j, Lexer.TYPE);
                     }

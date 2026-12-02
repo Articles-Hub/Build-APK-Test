@@ -1,13 +1,15 @@
 # TextEdit – app Android sửa file văn bản
 
 Mỗi lần push lên `main`, GitHub Actions tự build APK, tạo tag `v1.0.N` và Release có sẵn file APK (tab **Releases**).
+Bản mới **cài đè** được lên bản đang dùng (giữ nguyên thẻ, bản nháp và cài đặt), xem mục [Cập nhật](#cập-nhật-và-cài-đè).
 
 ## Soạn thảo
-- **Nhiều thẻ (tab)**: mở nhiều file cùng lúc (chọn nhiều file một lượt), chuyển thẻ bằng cách chạm; thẻ có dấu `●` khi chưa lưu.
+- **Nhiều thẻ (tab)**: mở nhiều file cùng lúc (chọn nhiều file một lượt), chuyển thẻ bằng cách chạm; thẻ có dấu `*` khi chưa lưu. Tạo thẻ mới nằm trong menu 📁 trên thanh tiêu đề (thanh thẻ không có nút `+`).
 - **Hoàn tác / Làm lại không giới hạn**: lịch sử lưu theo từng thay đổi (chỉ phần chữ bị đổi), nên không giới hạn số bước và không tốn RAM theo cỡ file. Các lần gõ liên tiếp được gộp thành một bước.
 - **Tìm / Thay thế**: tìm tiếp / lùi, phân biệt hoa thường, biểu thức chính quy (Regex), thay một chỗ, thay tất cả (hỗ trợ `$1` khi bật Regex). **Nhảy tới dòng** (`dòng` hoặc `dòng:cột`).
 - **Bảng mã**: tự nhận diện BOM, UTF-8, UTF-16, ISO-2022-JP, Shift_JIS, EUC-JP, GBK/GB18030, Big5, EUC-KR, Windows-125x… (tối đa 46 bảng mã tùy máy). Chạm vào tên bảng mã ở thanh trạng thái để **mở lại với bảng mã khác**, **lưu với bảng mã khác** hoặc bật/tắt BOM.
 - **File lớn**: giải mã ở luồng nền, tô màu chỉ trong vùng đang nhìn thấy, số dòng tính lười. Giới hạn mở file: 12 MB.
+  Từ **150KB** trở lên app tự bật *chế độ tệp lớn*: tắt tự xuống dòng, tắt gợi ý/chính tả của bàn phím và không dùng lớp vẽ phần cứng. Văn bản trên 80.000 ký tự không bao giờ bị nhét vào `Bundle` của hệ thống (tránh `TransactionTooLargeException` khi bấm Home hoặc xoay màn hình); bản nháp được lưu bằng cơ chế phiên riêng của app.
 - Thanh trạng thái: dòng/cột, ngôn ngữ cú pháp (chạm để đổi), bảng mã.
 
 ## Lập trình
@@ -31,14 +33,24 @@ Mỗi lần push lên `main`, GitHub Actions tự build APK, tạo tag `v1.0.N` 
 
 ## Bố cục (kiểu trình soạn thảo di động gọn)
 Màn hình chỉ có: thanh trên ➔ thanh thẻ ➔ vùng soạn thảo ➔ **Mini Bar**.
-- **Mini Bar** (cao 40dp, nền #252526 ở giao diện tối / #ECEFF1 ở giao diện sáng, đổ bóng nhẹ, ghim ngay trên bàn phím ảo): phím `Tab` và 30 ký hiệu `{ } ( ) ; / " ' = [ ] < > & | ! ? : + - * _ \ $ # @ % ^ ~ `` ` ``.
+- **Mini Bar** (cao 40dp, nền #252526 ở giao diện tối / #ECEFF1 ở giao diện sáng, đổ bóng nhẹ, luôn nổi trên bàn phím ảo): phím `Tab` và 32 ký hiệu chia 4 cụm, cụm dùng nhiều nhất nằm sát bên trái:
+  `Tab ( ) { } [ ]` │ `" ' = : ; . ,` │ `+ - * / < > ! & |` │ `_ \ ? # $ @ % ^ ~ `` ` ``.
+  **Giữ phím `Tab` 0,5 giây = thụt lề lùi** (Shift+Tab). Nếu hệ thống không tự co cửa sổ khi bàn phím mở (Android 11+), app tự đệm thêm đúng phần bị che để Mini Bar không bao giờ nằm dưới bàn phím.
   `Tab` chèn dấu cách hoặc ký tự Tab theo Cài đặt và thụt cả khối nếu đang chọn nhiều dòng. Bấm `{ ( [ " '` khi đang bôi đen sẽ bọc đoạn đó thay vì xóa; không bôi đen thì tự đóng cặp, bấm ký tự đóng thì nhảy qua.
-- **Thanh trạng thái** mặc định ẩn; bảng mã, cú pháp, thống kê (dòng, từ, ký tự, kích thước, vị trí) nằm trong menu ⋮. Bật lại ở Cài đặt > Trình soạn thảo.
+- **Thanh trạng thái** mặc định ẩn; bảng mã, cú pháp, thống kê (dòng, từ, ký tự, kích thước, vị trí) nằm trong menu ⋮. Bật lại ở Cài đặt > Hiển thị.
+- **Menu ⋮** (rộng cố định 240dp, chữ cách ô chọn 12dp), 14 mục chia 4 nhóm: Tìm kiếm & Thay thế · Biên dịch / Chạy thử · Nhảy tới dòng… │ Tự động xuống dòng ☑ · Chế độ chỉ đọc ☐ │ Ngôn ngữ cú pháp (Lua) · Bảng mã (UTF-8) │ Chèn mã màu · Chèn ngày giờ · Thống kê tệp · Chia sẻ.
 - **Trình duyệt file riêng** (thanh đường dẫn, thư mục màu cam, chọn nhiều file bằng nhấn giữ, ô nhập tên khi lưu): cần cấp quyền truy cập bộ nhớ lần đầu. Thanh trên có 📁+ (thư mục mới), ⇅ (sắp xếp theo tên / thời gian sửa / kích thước / loại) và ⋮ (hiện file ẩn, chuyển sang bộ chọn hệ thống SAF dùng cho Drive, Dropbox, OneDrive).
-- Thẻ chưa lưu có dấu `*` trước tên. Dòng đang đặt con trỏ được tô nền nhạt, thanh cuộn nhanh màu xanh ngọc, cột số dòng đứng yên khi cuộn ngang.
-- Giao diện Sáng, Tối (nền #1E1E1E) hoặc Đen tuyền; thanh trên #2B3A42, màu nhấn xanh ngọc #009688. Cài đặt chia 3 nhóm Hiển thị, Trình soạn thảo, Tệp và Hệ thống (mỗi mục có dòng mô tả nhỏ, công tắc ở lề phải); cỡ chữ mặc định 14, giãn dòng 1,2.
-- **Mặc định**: cắt dòng tắt; số dòng, Mini Bar, tự thụt lề, nhớ tab đang mở bật; Tab chèn ký tự Tab, hiện khoảng trắng, đề xuất bàn phím, tự lưu, file .bak, toàn màn hình, root đều tắt.
+- **Thanh thẻ** cao 38dp: thẻ đang mở có chữ sáng và vạch xanh ngọc #009688 dày 3dp ở đáy, thẻ còn lại chữ xám mờ; thẻ chưa lưu có dấu `*` trước tên.
+- **Vùng soạn thảo**: dòng đang đặt con trỏ được tô nền #16FFFFFF, thanh cuộn nhanh màu xanh ngọc, cột số dòng đứng yên khi cuộn ngang. Khoảng đệm cột số dòng: 10dp lề trái │ số dòng │ 8dp │ vạch kẻ │ 10dp │ chữ code. Số dòng hiện tại chỉ đổi màu (#858585 → #CCCCCC), không in đậm nên không lệch hàng. Đệm đáy 80dp (`clipToPadding=false`) để cuộn dòng cuối lên khỏi mép bàn phím, không bị cắt nửa chữ.
+- **Bảng màu cú pháp** (tối) chia 4 nhóm như VS Code: điều khiển `if then else end return` tím hồng #C586C0, khai báo `local function not and or` xanh lam #569CD6, hàm / phương thức `GetService pcall loadstring` vàng nhạt #DCDCAA, chuỗi cam đất #CE9178.
+- Giao diện Sáng, Tối (nền #1E1E1E) hoặc Đen tuyền; thanh trên #2B3A42, màu nhấn xanh ngọc #009688. Cài đặt có nút ← quay lại, vạch kẻ giữa các dòng và chia 3 nhóm theo quy tắc *mắt / tay / lưu trữ*: **Hiển thị** (giao diện, phông chữ & cỡ chữ gộp một dòng, số dòng, tô màu cú pháp, tô sáng dòng hiện tại, Mini Bar, thanh trạng thái, hàng nút nhanh, toàn màn hình, hình nền), **Soạn thảo** (tự xuống dòng, tự thụt đầu dòng, tự đóng cặp ngoặc, độ rộng thụt lề, dùng dấu cách thay Tab, hiện khoảng trắng ẩn, gợi ý bàn phím), **Tệp và Hệ thống** (khôi phục phiên, tự lưu, .bak, bảng mã & kiểu xuống dòng, root, máy chủ Judge0, kiểm tra cập nhật). Mỗi mục có dòng mô tả nhỏ, công tắc ở lề phải; dòng “độ đậm nền sau chữ” chỉ hiện khi đã chọn ảnh/video nền; cỡ chữ mặc định 14, giãn dòng 1,2.
+- **Mặc định**: giao diện Tối; số dòng, tô màu cú pháp, tô sáng dòng hiện tại, Mini Bar, tự thụt đầu dòng, tự đóng cặp, dùng dấu cách thay Tab (rộng 4), khôi phục phiên bật; tự xuống dòng, thanh trạng thái, hàng nút nhanh, toàn màn hình, hiện khoảng trắng, gợi ý bàn phím, tự lưu, file .bak, root đều tắt.
 - **Ảnh/video nền**: nền bên ngoài được làm mờ và phủ lớp tối/sáng nhẹ; khung chữ nằm trong một thẻ bo góc có nền đặc hơn nên dễ đọc. Cột số dòng có vạch chia, giữa các thẻ cũng có vạch chia.
+
+## Cập nhật và cài đè
+- **Trong app**: Cài đặt > Tệp và Hệ thống > *Kiểm tra cập nhật*. App hỏi GitHub bản phát hành mới nhất; nếu có bản mới thì tải APK rồi nhờ hệ thống cài **đè** lên bản đang dùng (thẻ, bản nháp, cài đặt được giữ nguyên). Lần đầu Android sẽ yêu cầu cho phép app này “cài ứng dụng không rõ nguồn”. Cần kho công khai (API không đăng nhập).
+- **Điều kiện để cài đè được**: cùng chữ ký và `versionCode` lớn hơn. CI đặt `versionCode` = số lần chạy workflow (`-Pvcode`) và ký mọi bản bằng cùng một khoá debug cố định (`app/debug.keystore`). Trước đây mỗi lần CI chạy trên máy mới đều sinh khoá debug ngẫu nhiên nên chữ ký đổi và Android báo “xung đột gói”.
+- **Lưu ý**: bản cài *trước* khi có khoá cố định dùng chữ ký ngẫu nhiên khác, nên **lần đầu phải gỡ cài đặt bản cũ một lần** (mất dữ liệu app ở bản cũ), từ các bản sau cài đè bình thường. Khoá debug được đưa công khai vào kho nên ai cũng ký được một bản “cập nhật” cài đè lên app này; chỉ phù hợp cho dự án cá nhân/thử nghiệm. Muốn phát hành thật, hãy tạo khoá riêng và lưu trong GitHub Secrets.
 
 ## Hiệu năng
 - Cuộn có quán tính (vuốt rồi thả, văn bản trượt tiếp rồi chậm dần; chạm để dừng).
@@ -46,6 +58,8 @@ Màn hình chỉ có: thanh trên ➔ thanh thẻ ➔ vùng soạn thảo ➔ **
 - Tô màu cú pháp chạy ở luồng nền và chỉ gắn/gỡ những phần màu thật sự đổi (cuộn hay gõ chỉ đụng vài chục span).
 - Không sao chép cả văn bản khi chuyển thẻ hay lưu phiên nếu chữ chưa đổi; mã hóa khi lưu chạy ở luồng nền.
 - Tắt tách từ chất lượng cao, nối từ, phân tích văn bản khi chọn và tự điền của hệ thống trên ô soạn thảo.
+- Tô màu cú pháp chờ 120ms sau khi ngừng gõ và 40ms khi đang cuộn; chỉ tô vùng nhìn thấy cộng đệm một màn hình trên/dưới.
+- Không dùng kiểu nhập “mật khẩu hiển thị” để tắt dò chính tả, vì nó làm hỏng gõ tiếng Việt (Telex/VNI); app dùng cờ `NO_SUGGESTIONS`.
 
 ## Ngôn ngữ giao diện
 Danh sách chọn gồm mọi ngôn ngữ ISO. Hiện có bản dịch tiếng Anh (mặc định) và tiếng Việt;

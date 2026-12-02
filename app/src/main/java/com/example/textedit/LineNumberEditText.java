@@ -2,13 +2,16 @@ package com.example.textedit;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.os.Build;
+import android.os.Parcelable;
 import android.os.SystemClock;
 import android.text.Layout;
 import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.view.AbsSavedState;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
 import android.view.ViewConfiguration;
@@ -137,15 +140,61 @@ public class LineNumberEditText extends EditText {
         invalidate();
     }
 
+    // ---------- Chế độ tệp lớn (>= 150KB) ----------
+
+    private boolean largeFile;
+
+    /**
+     * Tệp lớn: bắt buộc cuộn ngang (không tự xuống dòng, vì đo lại hàng chục nghìn dòng trên luồng giao diện sẽ đơ)
+     * và không dùng lớp đệm vẽ phần cứng (texture quá lớn so với giới hạn GPU).
+     * Gọi TRƯỚC khi đổ chữ vào ô soạn thảo.
+     */
+    public void setLargeFileMode(boolean on) {
+        if (largeFile == on) return;
+        largeFile = on;
+        setLayerType(LAYER_TYPE_NONE, null);
+        super.setHorizontallyScrolling(hScrollRequested || largeFile);
+    }
+
+    public boolean isLargeFileMode() {
+        return largeFile;
+    }
+
+    /** Giá trị cuộn ngang do Cài đặt yêu cầu (chưa tính chế độ tệp lớn); thoát chế độ tệp lớn thì trả về đúng giá trị này. */
+    private boolean hScrollRequested;
+
+    @Override
+    public void setHorizontallyScrolling(boolean whether) {
+        hScrollRequested = whether;
+        super.setHorizontallyScrolling(whether || largeFile);
+    }
+
+    // Kích thước cột số dòng theo "tỷ lệ vàng":
+    // 10dp lề trái | số dòng | 8dp | vạch kẻ dọc | 10dp | ký tự code đầu tiên
+    private static final float NUM_LEFT_DP = 10f;
+    private static final float NUM_GAP_DP = 8f;
+    private static final float TEXT_GAP_DP = 10f;
+
+    private float numbersWidth() {
+        paint.setTextSize(getTextSize());
+        paint.setTypeface(getTypeface());
+        return paint.measureText("0") * digits;
+    }
+
+    private int dividerWidth() {
+        return Math.max(1, Math.round(density));
+    }
+
+    /** Mép phải của cột số dòng (ngay sau vạch kẻ), tính từ mép trái view. */
+    private int gutterEnd() {
+        return Math.round(NUM_LEFT_DP * density + numbersWidth() + NUM_GAP_DP * density) + dividerWidth();
+    }
+
     /** Gọi lại sau khi đổi font hoặc cỡ chữ để tính lại độ rộng cột số dòng. */
     public void refreshGutter() {
         if (paint == null) return;
         int left = basePadLeft;
-        if (showNumbers) {
-            paint.setTextSize(getTextSize());
-            paint.setTypeface(getTypeface());
-            left += (int) (paint.measureText("0") * digits) + (int) (14 * density);
-        }
+        if (showNumbers) left = gutterEnd() + Math.round(TEXT_GAP_DP * density);
         if (left != getPaddingLeft()) {
             setPadding(left, getPaddingTop(), getPaddingRight(), getPaddingBottom());
         }
@@ -484,40 +533,61 @@ public class LineNumberEditText extends EditText {
 
         int sx = getScrollX();
         int sy = getScrollY();
-        int gutterWidth = getPaddingLeft();
+        int end = gutterEnd();
+        int divW = dividerWidth();
+        float numRight = sx + NUM_LEFT_DP * density + numbersWidth();
 
         // Nền cột số dòng (đặc, để chữ cuộn ngang không chồng lên số).
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(gutterColor);
-        canvas.drawRect(sx, sy, sx + gutterWidth, sy + getHeight(), paint);
+        canvas.drawRect(sx, sy, sx + end, sy + getHeight(), paint);
 
-        // Vạch chia giữa cột số dòng và nội dung.
+        // Vạch kẻ dọc: cách số dòng đúng 8dp và cách chữ code 10dp.
         paint.setColor((getCurrentTextColor() & 0x00FFFFFF) | 0x33000000);
-        canvas.drawRect(sx + gutterWidth - Math.max(1f, density), sy, sx + gutterWidth, sy + getHeight(), paint);
+        canvas.drawRect(sx + end - divW, sy, sx + end, sy + getHeight(), paint);
 
         paint.setTextSize(getTextSize());
         paint.setTypeface(getTypeface());
+        paint.setFakeBoldText(false); // số dòng hiện tại chỉ đổi MÀU, không in đậm (đậm làm lệch hàng)
         paint.setTextAlign(Paint.Align.RIGHT);
-        paint.setColor((getCurrentTextColor() & 0x00FFFFFF) | 0x99000000);
+
+        // Chữ sáng = nền tối: số thường #858585, số dòng hiện tại #CCCCCC.
+        int tc = getCurrentTextColor();
+        boolean darkTheme = (Color.red(tc) * 299 + Color.green(tc) * 587 + Color.blue(tc) * 114) / 1000 > 128;
+        int dim = darkTheme ? 0xFF858585 : 0xFF9A9A9A;
+        int bright = darkTheme ? 0xFFCCCCCC : 0xFF303030;
 
         int first = layout.getLineForVertical(sy);
         int last = layout.getLineForVertical(sy + getHeight());
 
         int caret = getSelectionStart();
-        int caretLine = caret >= 0 && caret == getSelectionEnd() ? layout.getLineForOffset(Math.min(caret, text.length())) : -1;
-        int dim = (getCurrentTextColor() & 0x00FFFFFF) | 0x99000000;
-        int bright = getCurrentTextColor() | 0xFF000000;
+        int caretLogical = caret >= 0 && caret == getSelectionEnd()
+                ? lineOfOffset(Math.min(caret, text.length())) : -1;
 
-        float x = sx + gutterWidth - 8 * density;
         int offsetY = getExtendedPaddingTop();
         for (int i = first; i <= last; i++) {
             int s = layout.getLineStart(i);
             boolean startsLogicalLine = s == 0 || text.charAt(s - 1) == '\n';
             if (startsLogicalLine) {
-                paint.setColor(i == caretLine ? bright : dim);
-                canvas.drawText(String.valueOf(lineOfOffset(s) + 1), x,
-                        layout.getLineBaseline(i) + offsetY, paint);
+                int ln = lineOfOffset(s);
+                paint.setColor(ln == caretLogical ? bright : dim);
+                canvas.drawText(String.valueOf(ln + 1), numRight, layout.getLineBaseline(i) + offsetY, paint);
             }
         }
+    }
+
+    /**
+     * Văn bản lớn tuyệt đối không được nhét vào Bundle của hệ thống: Binder giới hạn ~1MB cho cả ứng dụng, một chuỗi
+     * 500–800KB (UTF-16) phình thành 1–1.6MB và gây TransactionTooLargeException ngay khi bấm Home hoặc xoay màn hình.
+     * App đã có cơ chế lưu bản nháp riêng (Session) nên không cần Android lưu hộ.
+     */
+    @Override
+    public Parcelable onSaveInstanceState() {
+        CharSequence t = getText();
+        if (t != null && t.length() > 80000) {
+            super.onSaveInstanceState();
+            return AbsSavedState.EMPTY_STATE;
+        }
+        return super.onSaveInstanceState();
     }
 }

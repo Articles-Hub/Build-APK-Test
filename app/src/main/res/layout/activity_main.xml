@@ -10,16 +10,18 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
+    <!-- Thanh thẻ cao 38dp; mỗi thẻ có vạch chỉ báo xanh ngọc 3dp ở đáy khi đang mở -->
     <HorizontalScrollView
         android:id="@+id/tab_scroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="38dp"
+        android:overScrollMode="never"
         android:scrollbars="none">
 
         <LinearLayout
             android:id="@+id/tab_row"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="match_parent"
             android:orientation="horizontal" />
     </HorizontalScrollView>
 
@@ -185,7 +187,11 @@
             android:gravity="top|start"
             android:imeOptions="flagNoExtractUi"
             android:inputType="textMultiLine|textNoSuggestions"
-            android:padding="12dp"
+            android:clipToPadding="false"
+            android:paddingBottom="80dp"
+            android:paddingLeft="12dp"
+            android:paddingRight="12dp"
+            android:paddingTop="8dp"
             android:saveEnabled="false"
             android:scrollbars="vertical|horizontal"
             android:textSize="15sp"
@@ -244,7 +250,7 @@
             android:orientation="horizontal" />
     </HorizontalScrollView>
 
-    <!-- Mini Bar: 24 ký hiệu lập trình, ghim ngay trên bàn phím ảo -->
+    <!-- Mini Bar: Tab + 32 ký hiệu lập trình chia 4 cụm, luôn nổi ngay trên bàn phím ảo -->
     <HorizontalScrollView
         android:id="@+id/mini_bar_scroll"
         android:layout_width="match_parent"

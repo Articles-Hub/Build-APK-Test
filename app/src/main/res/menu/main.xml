@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Thanh trên: 4 biểu tượng (Tệp, Hoàn tác, Làm lại, ⋮) -->
+    <!-- Thanh trên: 4 biểu tượng (Tệp, Hoàn tác, Làm lại, ⋮). Menu ⋮ do MainActivity tự vẽ (rộng cố định 240dp). -->
     <item
         android:id="@+id/action_open"
         android:icon="@drawable/ic_folder"
@@ -16,52 +16,9 @@
         android:icon="@drawable/ic_redo"
         android:showAsAction="always"
         android:title="@string/tb_redo" />
-
-    <!-- Menu ⋮ -->
     <item
-        android:id="@+id/action_find"
-        android:showAsAction="never"
-        android:title="@string/action_find" />
-    <item
-        android:id="@+id/action_preview"
-        android:showAsAction="never"
-        android:title="@string/preview" />
-    <item
-        android:id="@+id/action_readonly"
-        android:checkable="true"
-        android:showAsAction="never"
-        android:title="@string/action_readonly" />
-    <item
-        android:id="@+id/action_wrap"
-        android:checkable="true"
-        android:showAsAction="never"
-        android:title="@string/action_wrap" />
-    <item
-        android:id="@+id/action_goto"
-        android:showAsAction="never"
-        android:title="@string/action_goto" />
-    <item
-        android:id="@+id/action_encoding"
-        android:showAsAction="never"
-        android:title="@string/action_encoding" />
-    <item
-        android:id="@+id/action_syntax"
-        android:showAsAction="never"
-        android:title="@string/action_syntax" />
-    <item
-        android:id="@+id/action_color"
-        android:showAsAction="never"
-        android:title="@string/action_color" />
-    <item
-        android:id="@+id/action_timestamp"
-        android:showAsAction="never"
-        android:title="@string/action_timestamp" />
-    <item
-        android:id="@+id/action_stats"
-        android:showAsAction="never"
-        android:title="@string/action_props" />
-    <item
-        android:id="@+id/action_share"
-        android:showAsAction="never"
-        android:title="@string/action_share" />
+        android:id="@+id/action_more"
+        android:icon="@drawable/ic_more"
+        android:showAsAction="always"
+        android:title="@string/action_more" />
 </menu>

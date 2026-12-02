@@ -57,18 +57,21 @@ final class HighlightController {
                 version++;
                 if (enabled && lang != null) {
                     h.removeCallbacks(computeTask);
-                    h.postDelayed(computeTask, 350);
+                    h.postDelayed(computeTask, 120); // 120ms sau khi ngừng gõ
                 }
             }
         });
     }
 
     static int[] palette(boolean dark) {
-        int[] p = new int[12];
+        int[] p = new int[Lexer.CLASS_COUNT];
         if (dark) {
             // Màu dễ đọc trên nền #1E1E1E / đen tuyền (độ tương phản >= 4.5:1).
-            p[Lexer.KW] = 0xFF569CD6;
-            p[Lexer.STR] = 0xFFCE9178;
+            // 4 nhóm chuẩn VS Code / QuickEdit Dark để mắt quét code nhanh hơn.
+            p[Lexer.KW] = 0xFF569CD6;     // khai báo: local, function, not, and, or
+            p[Lexer.CTRL] = 0xFFC586C0;   // điều khiển: if, then, else, end, return
+            p[Lexer.FUNC] = 0xFFDCDCAA;   // hàm / phương thức: GetService, WaitForChild, pcall
+            p[Lexer.STR] = 0xFFCE9178;    // chuỗi ký tự
             p[Lexer.COM] = 0xFF6A9955;
             p[Lexer.NUM] = 0xFFB5CEA8;
             p[Lexer.TAG] = 0xFF569CD6;
@@ -80,6 +83,8 @@ final class HighlightController {
             p[Lexer.DEL] = 0xFFF48771;
         } else {
             p[Lexer.KW] = 0xFF0000FF;
+            p[Lexer.CTRL] = 0xFFAF00DB;
+            p[Lexer.FUNC] = 0xFF795E26;
             p[Lexer.STR] = 0xFFA31515;
             p[Lexer.COM] = 0xFF007A00;
             p[Lexer.NUM] = 0xFF098658;
@@ -114,7 +119,7 @@ final class HighlightController {
     void onScroll() {
         if (toks == null) return;
         h.removeCallbacks(applyTask);
-        h.postDelayed(applyTask, 50);
+        h.postDelayed(applyTask, 40); // 40ms khi đang vuốt nhanh
     }
 
     private void startCompute() {

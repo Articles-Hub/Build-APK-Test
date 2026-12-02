@@ -57,7 +57,9 @@ final class Prefs {
     static final int MEDIA_OVERLAY = 80;                // % độ đặc của khung chữ khi có ảnh/video nền
     static final boolean DEF_WRAP = false;
     static final boolean DEF_LINES = true;
-    static final boolean DEF_TAB_SPACES = false;
+    static final boolean DEF_TAB_SPACES = true;      // Tab chèn dấu cách (khớp bản gốc)
+    static final int DEF_TAB_SIZE = 4;                // độ rộng thụt lề chuẩn cho màn hình điện thoại
+    static final String DEF_THEME = "dark";          // giao diện tối mặc định (nền #1E1E1E)
 
     private Prefs() { }
 
@@ -77,7 +79,7 @@ final class Prefs {
     }
 
     static boolean isDark(Context c) {
-        String t = get(c).getString(THEME, "system");
+        String t = get(c).getString(THEME, DEF_THEME);
         if ("dark".equals(t) || "amoled".equals(t)) return true;
         if ("light".equals(t)) return false;
         // Dùng cấu hình hệ thống để luôn phản ánh chế độ sáng/tối hiện tại của thiết bị.
@@ -87,7 +89,7 @@ final class Prefs {
 
     /** Giao diện tối nền đen tuyền (tiết kiệm pin trên màn hình AMOLED). */
     static boolean isBlack(Context c) {
-        return "amoled".equals(get(c).getString(THEME, "system"));
+        return "amoled".equals(get(c).getString(THEME, DEF_THEME));
     }
 
     /** Gọi trước super.onCreate để áp dụng giao diện sáng/tối/đen tuyền (thanh trên #2B3A42, nhấn xanh ngọc). */

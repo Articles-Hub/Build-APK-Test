@@ -52,8 +52,13 @@ final class Doc {
         return langCache;
     }
 
-    String encodingLabel() {
+    /** Chỉ tên bảng mã (kèm BOM nếu có), không có kiểu xuống dòng: dùng trong menu ⋮. */
+    String charsetLabel() {
         String n = charset.name();
-        return (bom ? n + " BOM" : n) + " " + Eol.label(eol);
+        return bom ? n + " BOM" : n;
+    }
+
+    String encodingLabel() {
+        return charsetLabel() + " " + Eol.label(eol);
     }
 }

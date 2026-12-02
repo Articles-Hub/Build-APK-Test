@@ -26,8 +26,9 @@ jobs:
         with:
           gradle-version: 8.7
 
+      # versionCode tăng dần theo số lần chạy -> cài đè được lên bản cũ; versionName trùng tên tag
       - name: Build debug APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug -Pvcode=${{ github.run_number }} -Pvname=1.0.${{ github.run_number }}
 
       - name: Rename APK
         run: cp app/build/outputs/apk/debug/app-debug.apk "TextEdit-${VERSION}.apk"

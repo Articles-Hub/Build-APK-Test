@@ -2,6 +2,10 @@ plugins {
     id 'com.android.application'
 }
 
+// CI truyền -Pvcode / -Pvname; chạy cục bộ không truyền thì dùng giá trị mặc định.
+def appVersionCode = (project.findProperty('vcode') ?: '1').toString().toInteger()
+def appVersionName = (project.findProperty('vname') ?: '1.0').toString()
+
 android {
     namespace 'com.example.textedit'
     compileSdk 34
@@ -10,13 +14,32 @@ android {
         applicationId "com.example.textedit"
         minSdk 21
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        // CI truyền -Pvcode=<số lần chạy workflow> để mỗi bản build có versionCode lớn hơn bản trước,
+        // nhờ vậy Android cho phép cài đè lên bản đang có (giữ nguyên dữ liệu, tab và cài đặt).
+        versionCode appVersionCode
+        versionName appVersionName
+    }
+
+    // Khoá ký CỐ ĐỊNH. Mỗi lần CI chạy trên máy ảo mới, Gradle sẽ tự sinh một khoá debug ngẫu nhiên khác,
+    // chữ ký đổi theo từng bản build và Android báo "xung đột gói" khi cài đè. Dùng chung một khoá
+    // để mọi bản build đều cùng chữ ký.
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storeType 'pkcs12'
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled false
+            signingConfig signingConfigs.debug
         }
     }
 

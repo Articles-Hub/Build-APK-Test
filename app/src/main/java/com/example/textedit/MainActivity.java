@@ -8,10 +8,12 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
@@ -40,6 +42,8 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.BaseAdapter;
 import android.widget.Button;
@@ -51,6 +55,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.ToggleButton;
@@ -112,10 +117,15 @@ public class MainActivity extends Activity {
     private LinearLayout drawerList;
     private HorizontalScrollView miniBarScroll;
     private LinearLayout miniBarContainer;
+    private LinearLayout rootCol;
 
-    // Mini Bar: phím Tab + 30 ký hiệu theo thứ tự cố định (khớp bản gốc).
-    private static final String[] MINI_SYMBOLS = {"Tab", "{", "}", "(", ")", ";", "/", "\"", "'", "=", "[", "]",
-            "<", ">", "&", "|", "!", "?", ":", "+", "-", "*", "_", "\\", "$", "#", "@", "%", "^", "~", "`"};
+    // Mini Bar: phím Tab + 32 ký hiệu chia 4 cụm theo tần suất ngón cái chạm (cụm dùng nhiều nhất nằm sát bên trái).
+    // Giữ phím Tab 0,5 giây = thụt lề lùi (Shift+Tab).
+    private static final String[][] MINI_CLUSTERS = {
+            {"Tab", "(", ")", "{", "}", "[", "]"},                              // cấu trúc & ngoặc
+            {"\"", "'", "=", ":", ";", ".", ","},                               // chuỗi & gán
+            {"+", "-", "*", "/", "<", ">", "!", "&", "|"},                      // toán tử & logic
+            {"_", "\\", "?", "#", "$", "@", "%", "^", "~", "`"}};               // ký tự đặc biệt
 
     private static final int REQ_STORAGE = 3;
     private static final int REQ_STORAGE_SETTINGS = 4;
@@ -168,7 +178,7 @@ public class MainActivity extends Activity {
     private boolean programmatic;
     private boolean lastDirty;
     private boolean autoIndent = true;
-    private int tabSize = 4;
+    private int tabSize = Prefs.DEF_TAB_SIZE;
     private String hlKey = "";
     private String lastStdin = "";
 
@@ -213,6 +223,8 @@ public class MainActivity extends Activity {
         statusPos = (TextView) findViewById(R.id.status_pos);
         statusLang = (TextView) findViewById(R.id.status_lang);
         statusEnc = (TextView) findViewById(R.id.status_enc);
+        rootCol = (LinearLayout) findViewById(R.id.root);
+        installKeyboardGuard();
 
         hl = new HighlightController(editor);
         sh = new SearchHighlighter(editor);
@@ -362,13 +374,6 @@ public class MainActivity extends Activity {
             r.setEnabled(d.undo.canRedo());
             if (r.getIcon() != null) r.getIcon().mutate().setAlpha(d.undo.canRedo() ? 255 : 90);
         }
-        MenuItem ro = menu.findItem(R.id.action_readonly);
-        if (ro != null) ro.setChecked(d.readOnly);
-        MenuItem wr = menu.findItem(R.id.action_wrap);
-        if (wr != null) wr.setChecked(Prefs.get(this).getBoolean(Prefs.WRAP, Prefs.DEF_WRAP));
-        // "Xem trước" cho HTML/Markdown/CSS, còn lại là "Biên dịch" (chạy online hoặc JavaScript tại chỗ).
-        MenuItem pv = menu.findItem(R.id.action_preview);
-        if (pv != null) pv.setTitle(canPreview() ? R.string.preview : R.string.action_compile);
         return super.onPrepareOptionsMenu(menu);
     }
 
@@ -384,28 +389,8 @@ public class MainActivity extends Activity {
             redo();
         } else if (id == R.id.action_open) {
             showFileMenu();
-        } else if (id == R.id.action_syntax) {
-            chooseLanguage();
-        } else if (id == R.id.action_stats) {
-            showStats();
-        } else if (id == R.id.action_timestamp) {
-            insertTimestamp();
-        } else if (id == R.id.action_readonly) {
-            toggleReadOnly();
-        } else if (id == R.id.action_wrap) {
-            toggleWrap();
-        } else if (id == R.id.action_share) {
-            shareText();
-        } else if (id == R.id.action_find) {
-            showSearch(false);
-        } else if (id == R.id.action_goto) {
-            gotoLineDialog();
-        } else if (id == R.id.action_encoding) {
-            showEncodingDialog();
-        } else if (id == R.id.action_color) {
-            pickColor();
-        } else if (id == R.id.action_preview) {
-            runFile();
+        } else if (id == R.id.action_more) {
+            showMoreMenu();
         } else {
             return super.onOptionsItemSelected(item);
         }
@@ -442,6 +427,160 @@ public class MainActivity extends Activity {
             }
         });
         pm.show();
+    }
+
+    // =====================================================================
+    // Mini Bar luôn nổi TRÊN bàn phím, kể cả khi hệ thống không tự co cửa sổ (adjustResize bị bỏ qua)
+    // =====================================================================
+
+    private final ViewTreeObserver.OnGlobalLayoutListener imeGuard = new ViewTreeObserver.OnGlobalLayoutListener() {
+        @Override
+        public void onGlobalLayout() {
+            liftAboveKeyboard();
+        }
+    };
+
+    private void installKeyboardGuard() {
+        // Android 11+ báo chiều cao bàn phím qua WindowInsets; từ Android 10 trở xuống adjustResize luôn hoạt động chuẩn.
+        if (Build.VERSION.SDK_INT < 30) return;
+        getWindow().getDecorView().getViewTreeObserver().addOnGlobalLayoutListener(imeGuard);
+    }
+
+    /**
+     * So đáy thật của cột nội dung với mép trên thật của bàn phím: nếu bàn phím còn che thì đệm thêm đúng phần bị che
+     * (Mini Bar là phần tử cuối nên được đẩy lên trên bàn phím). Hệ thống đã tự co nội dung rồi thì phần che = 0, không đệm đôi.
+     */
+    @android.annotation.TargetApi(30)
+    private void liftAboveKeyboard() {
+        if (rootCol == null) return;
+        View decor = getWindow().getDecorView();
+        WindowInsets wi = decor.getRootWindowInsets();
+        if (wi == null) return;
+        int ime = wi.isVisible(WindowInsets.Type.ime()) ? wi.getInsets(WindowInsets.Type.ime()).bottom : 0;
+        int need = 0;
+        if (ime > 0) {
+            int[] dl = new int[2];
+            decor.getLocationOnScreen(dl);
+            int keyboardTop = dl[1] + decor.getHeight() - ime;
+            int[] rl = new int[2];
+            rootCol.getLocationOnScreen(rl);
+            need = Math.max(0, rl[1] + rootCol.getHeight() - keyboardTop);
+        }
+        if (need != rootCol.getPaddingBottom()) rootCol.setPadding(0, 0, 0, need);
+    }
+
+    // =====================================================================
+    // Menu ⋮: khung rộng cố định 240dp, chữ cách ô chọn 12dp nên không bao giờ đâm vào ô vuông bên phải
+    // =====================================================================
+
+    private PopupWindow morePopup;
+
+    private void showMoreMenu() {
+        if (morePopup != null && morePopup.isShowing()) {
+            morePopup.dismiss();
+            return;
+        }
+        final Doc d = cur();
+        boolean wrap = Prefs.get(this).getBoolean(Prefs.WRAP, Prefs.DEF_WRAP);
+        Lang l = d.lang();
+        String lang = l == null ? getString(R.string.plain_text) : l.name;
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(0, dp(6), 0, dp(6));
+
+        // Nhóm 1: việc dùng thường xuyên nhất
+        addMenuRow(col, getString(R.string.action_find), -1, () -> showSearch(false));
+        addMenuRow(col, getString(R.string.action_run_menu), -1, () -> runFile());
+        addMenuRow(col, getString(R.string.action_goto), -1, () -> gotoLineDialog());
+        addMenuDivider(col);
+        // Nhóm 2: chế độ hiển thị / khoá (tên khớp với màn hình Cài đặt)
+        addMenuRow(col, getString(R.string.action_wrap), wrap ? 1 : 0, () -> toggleWrap());
+        addMenuRow(col, getString(R.string.action_readonly), d.readOnly ? 1 : 0, () -> toggleReadOnly());
+        addMenuDivider(col);
+        // Nhóm 3: ngôn ngữ và bảng mã hiện tại hiện luôn trong ngoặc
+        addMenuRow(col, getString(R.string.action_syntax) + " (" + lang + ")", -1, () -> chooseLanguage());
+        addMenuRow(col, getString(R.string.action_encoding) + " (" + d.charsetLabel() + ")", -1,
+                () -> showEncodingDialog());
+        addMenuDivider(col);
+        // Nhóm 4: chèn và tiện ích
+        addMenuRow(col, getString(R.string.action_color), -1, () -> pickColor());
+        addMenuRow(col, getString(R.string.action_timestamp), -1, () -> insertTimestamp());
+        addMenuRow(col, getString(R.string.action_stats), -1, () -> showStats());
+        addMenuRow(col, getString(R.string.action_share), -1, () -> shareText());
+
+        ScrollView sv = new ScrollView(this);
+        sv.setVerticalScrollBarEnabled(false);
+        sv.addView(col);
+        int w = dp(240);
+        col.measure(View.MeasureSpec.makeMeasureSpec(w, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int maxH = getResources().getDisplayMetrics().heightPixels - dp(96);
+        int h = Math.min(col.getMeasuredHeight(), maxH);
+
+        PopupWindow pw = new PopupWindow(sv, w, h, true);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(black ? 0xFF1A1A1A : dark ? 0xFF2D2D2D : 0xFFFFFFFF);
+        bg.setCornerRadius(dp(4));
+        pw.setBackgroundDrawable(bg);
+        pw.setElevation(dp(8));
+        pw.setOutsideTouchable(true);
+        morePopup = pw;
+        View anchor = findViewById(R.id.action_more);
+        if (anchor != null) pw.showAsDropDown(anchor, 0, 0, Gravity.END);
+        else pw.showAtLocation(drawer, Gravity.TOP | Gravity.END, dp(8), dp(80));
+    }
+
+    /** Một dòng menu; checked = -1: không có ô chọn, 0: chưa chọn, 1: đã chọn. */
+    private void addMenuRow(LinearLayout col, CharSequence label, int checked, final Runnable action) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setMinimumHeight(dp(44));
+        row.setPadding(dp(16), 0, dp(8), 0);
+        TypedValue ripple = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+        if (ripple.resourceId != 0) row.setBackgroundResource(ripple.resourceId);
+
+        TextView t = new TextView(this);
+        t.setText(label);
+        t.setTextColor(dark ? 0xFFE6E6E6 : 0xFF212121);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setPadding(0, 0, dp(12), 0); // paddingEnd 12dp: chữ không đâm vào ô chọn
+        row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (checked >= 0) {
+            CheckBox cb = new CheckBox(this);
+            cb.setChecked(checked == 1);
+            cb.setClickable(false);
+            cb.setFocusable(false);
+            cb.setButtonTintList(new ColorStateList(
+                    new int[][]{{android.R.attr.state_checked}, {}},
+                    new int[]{0xFF009688, dark ? 0xFF9E9E9E : 0xFF757575}));
+            row.addView(cb, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                if (morePopup != null) morePopup.dismiss();
+                action.run();
+            }
+        });
+        col.addView(row, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void addMenuDivider(LinearLayout col) {
+        View v = new View(this);
+        v.setBackgroundColor(dark ? 0x33FFFFFF : 0x1F000000);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
+                Math.max(1, dp(1)));
+        lp.topMargin = dp(4);
+        lp.bottomMargin = dp(4);
+        col.addView(v, lp);
     }
 
     private void toggleWrap() {
@@ -615,6 +754,7 @@ public class MainActivity extends Activity {
 
     /** Đưa nội dung của tài liệu vào ô soạn thảo. */
     private void showDoc(final Doc d) {
+        configureForLargeFile(d.text.length());
         loading = true;
         editor.setText(d.text);
         loading = false;
@@ -738,17 +878,29 @@ public class MainActivity extends Activity {
 
     private void renderTabs() {
         tabRow.removeAllViews();
-        int fg = dark ? 0xFFE0E0E0 : 0xFF212121;
-        int selBg = black ? 0xFF2A2A2A : dark ? 0xFF3C3F41 : 0xFFDDDDDD;
+        // Thẻ đang mở: chữ sáng nổi bật + vạch xanh ngọc #009688 dày 3dp ở đáy; thẻ còn lại: chữ xám mờ.
+        int fgOn = dark ? 0xFFFFFFFF : 0xFF000000;
+        int fgOff = dark ? 0xFF8E8E8E : 0xFF6E6E6E;
+        int selBg = black ? 0xFF1A1A1A : dark ? 0xFF3C3F41 : 0xFFDDDDDD;
         tabScroll.setBackgroundColor(black ? 0xFF000000 : dark ? 0xFF2B2B2B : 0xFFF2F2F2);
         View selected = null;
         for (int i = 0; i < sDocs.size(); i++) {
             final int idx = i;
+            final boolean on = i == sCur;
+            final int fg = on ? fgOn : fgOff;
             Doc d = sDocs.get(i);
+
+            // Mỗi thẻ cao đủ 38dp: hàng chữ ở trên, vạch chỉ báo 3dp ở đáy.
             LinearLayout tab = new LinearLayout(this);
-            tab.setOrientation(LinearLayout.HORIZONTAL);
-            tab.setGravity(Gravity.CENTER_VERTICAL);
-            if (i == sCur) {
+            tab.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            tab.addView(line, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, 0, 1f));
+            View underline = new View(this);
+            underline.setBackgroundColor(on ? 0xFF009688 : Color.TRANSPARENT);
+            tab.addView(underline, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(3)));
+            if (on) {
                 tab.setBackgroundColor(selBg);
                 selected = tab;
             }
@@ -759,7 +911,8 @@ public class MainActivity extends Activity {
             t.setSingleLine(true);
             t.setEllipsize(TextUtils.TruncateAt.END);
             t.setMaxWidth(dp(150));
-            t.setPadding(dp(12), dp(10), dp(4), dp(10));
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setPadding(dp(12), 0, dp(4), 0);
             t.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
@@ -778,33 +931,26 @@ public class MainActivity extends Activity {
             x.setText("✕");
             x.setTextColor(fg);
             x.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            x.setPadding(dp(6), dp(10), dp(12), dp(10));
+            x.setGravity(Gravity.CENTER_VERTICAL);
+            x.setPadding(dp(6), 0, dp(12), 0);
             x.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
                     closeTab(idx);
                 }
             });
-            tab.addView(t);
-            tab.addView(x);
-            tabRow.addView(tab);
+            // Cả hai phần tử cao bằng hàng chữ để vùng chạm đủ lớn (không có nút "+": tạo thẻ mới nằm trong menu 📁).
+            line.addView(t, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT));
+            line.addView(x, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT));
+            tabRow.addView(tab, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.MATCH_PARENT));
             View sep = new View(this); // vạch chia giữa các thẻ
             sep.setBackgroundColor(dark ? 0x33FFFFFF : 0x22000000);
             tabRow.addView(sep, new LinearLayout.LayoutParams(Math.max(1, dp(1)),
                     LinearLayout.LayoutParams.MATCH_PARENT));
         }
-        TextView plus = new TextView(this);
-        plus.setText("＋");
-        plus.setTextColor(fg);
-        plus.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        plus.setPadding(dp(14), dp(6), dp(14), dp(6));
-        plus.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                newTab();
-            }
-        });
-        tabRow.addView(plus);
         final View sel = selected;
         if (sel != null) {
             tabScroll.post(new Runnable() {
@@ -1205,7 +1351,7 @@ public class MainActivity extends Activity {
             bgDim.setVisibility(View.GONE);
         }
         editor.setGutterColor(lightText ? (black ? 0xFF0A0A0A : 0xFF262626) : 0xFFF2F2F2);
-        editor.setHighlightCurrentLine(p.getBoolean(Prefs.CUR_LINE, true), lightText ? 0x14FFFFFF : 0x14000000);
+        editor.setHighlightCurrentLine(p.getBoolean(Prefs.CUR_LINE, true), lightText ? 0x16FFFFFF : 0x16000000);
 
         editor.setHorizontallyScrolling(!p.getBoolean(Prefs.WRAP, Prefs.DEF_WRAP));
         editor.setShowLineNumbers(p.getBoolean(Prefs.LINES, Prefs.DEF_LINES));
@@ -1217,7 +1363,7 @@ public class MainActivity extends Activity {
         Backends.backupBeforeWrite = p.getBoolean(Prefs.BACKUP, false);
         autoSave = p.getBoolean(Prefs.AUTOSAVE, false);
         restoreEnabled = p.getBoolean(Prefs.RESTORE, true);
-        tabSize = Math.max(1, p.getInt(Prefs.TAB_SIZE, 4));
+        tabSize = Math.max(1, p.getInt(Prefs.TAB_SIZE, Prefs.DEF_TAB_SIZE));
 
         // Màu các thanh theo giao diện sáng/tối.
         int barBg = black ? 0xFF000000 : dark ? 0xFF2B2B2B : 0xFFF2F2F2;
@@ -1340,17 +1486,36 @@ public class MainActivity extends Activity {
     }
 
     private int keyboardMode = -1;
+    private boolean prefSuggest;
+
+    /** Từ ngưỡng này (ký tự, xấp xỉ 150KB) tự bật chế độ tệp lớn. */
+    private static final int LARGE_FILE_CHARS = 150 * 1024;
+
+    /**
+     * Tệp lớn: tắt tự xuống dòng, tắt gợi ý bàn phím, không dùng lớp phần cứng. Gọi trước khi đổ chữ vào ô soạn thảo.
+     * Cố ý KHÔNG dùng kiểu nhập "mật khẩu hiển thị" để tắt dò chính tả vì nó làm hỏng gõ tiếng Việt (Telex/VNI).
+     */
+    private void configureForLargeFile(int length) {
+        boolean large = length >= LARGE_FILE_CHARS;
+        if (large == editor.isLargeFileMode()) return;
+        editor.setLargeFileMode(large);
+        applyKeyboardMode(prefSuggest);
+        if (large) Toast.makeText(this, R.string.large_file_mode, Toast.LENGTH_LONG).show();
+    }
 
     /**
      * Đề xuất bàn phím TẮT (mặc định): bàn phím không gạch chân đỏ, không tự sửa từ, không dò chính tả khi gõ code
      * nên nhẹ hơn. Cố ý không dùng kiểu "mật khẩu hiển thị" vì nó làm hỏng gõ tiếng Việt (Telex/VNI) trên nhiều bàn phím.
      */
     private void applyKeyboardMode(boolean suggestions) {
-        int mode = suggestions ? 1 : 0;
+        prefSuggest = suggestions;
+        // Tệp lớn: luôn tắt gợi ý/chính tả, nếu không bàn phím đọc lại cả chuỗi mỗi lần gõ.
+        boolean effective = suggestions && !editor.isLargeFileMode();
+        int mode = effective ? 1 : 0;
         if (mode == keyboardMode) return;
         keyboardMode = mode;
         int type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
-        if (!suggestions) type |= InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
+        if (!effective) type |= InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
         editor.setInputType(type);
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
         if (imm != null && editor.hasFocus()) imm.restartInput(editor);
@@ -2959,31 +3124,56 @@ public class MainActivity extends Activity {
     }
 
     // =====================================================================
-    // Mini Bar: Tab + 30 ký hiệu lập trình
+    // Mini Bar: Tab + 32 ký hiệu lập trình (4 cụm)
     // =====================================================================
+
+    private static final String CLUSTER_DIVIDER = "cluster-divider";
 
     private void buildMiniBar() {
         miniBarContainer.removeAllViews();
         int width = dp(44);
         TypedValue ripple = new TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
-        for (final String sym : MINI_SYMBOLS) {
-            TextView b = new TextView(this);
-            b.setText(sym);
-            b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-            b.setGravity(Gravity.CENTER);
-            b.setLayoutParams(new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT));
-            if (ripple.resourceId != 0) b.setBackgroundResource(ripple.resourceId);
-            b.setContentDescription(sym);
-            b.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
-                    insertSymbolSmart(sym);
+        for (int c = 0; c < MINI_CLUSTERS.length; c++) {
+            if (c > 0) { // vạch mảnh ngăn giữa các cụm để ngón cái dò đúng nhóm
+                View div = new View(this);
+                div.setTag(CLUSTER_DIVIDER);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(1, dp(1)), dp(20));
+                lp.leftMargin = dp(2);
+                lp.rightMargin = dp(2);
+                miniBarContainer.addView(div, lp);
+            }
+            for (final String sym : MINI_CLUSTERS[c]) {
+                TextView b = new TextView(this);
+                b.setText(sym);
+                b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+                b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+                b.setGravity(Gravity.CENTER);
+                b.setLayoutParams(new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT));
+                if (ripple.resourceId != 0) b.setBackgroundResource(ripple.resourceId);
+                b.setContentDescription(sym);
+                b.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                        insertSymbolSmart(sym);
+                    }
+                });
+                if ("Tab".equals(sym)) {
+                    // Chạm giữ Tab: thụt lề lùi (Shift+Tab), không phải mở menu phụ để kéo dòng về bên trái.
+                    b.setOnLongClickListener(new View.OnLongClickListener() {
+                        @Override
+                        public boolean onLongClick(View v) {
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                            if (blockedByReadOnly()) return true;
+                            if (!editor.hasFocus()) editor.requestFocus();
+                            tabKey(true);
+                            return true;
+                        }
+                    });
                 }
-            });
-            miniBarContainer.addView(b);
+                miniBarContainer.addView(b);
+            }
         }
     }
 
@@ -2991,6 +3181,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < miniBarContainer.getChildCount(); i++) {
             View v = miniBarContainer.getChildAt(i);
             if (v instanceof TextView) ((TextView) v).setTextColor(color);
+            else if (CLUSTER_DIVIDER.equals(v.getTag())) v.setBackgroundColor((color & 0x00FFFFFF) | 0x55000000);
         }
     }
 

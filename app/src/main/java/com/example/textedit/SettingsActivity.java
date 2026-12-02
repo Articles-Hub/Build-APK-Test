@@ -87,6 +87,7 @@ public class SettingsActivity extends Activity {
         Prefs.applyTheme(this);
         super.onCreate(savedInstanceState);
         setTitle(R.string.action_settings);
+        if (getActionBar() != null) getActionBar().setDisplayHomeAsUpEnabled(true); // nút ← quay lại
         p = Prefs.get(this);
         black = Prefs.isBlack(this);
         if (black) {
@@ -101,77 +102,181 @@ public class SettingsActivity extends Activity {
         build();
     }
 
+    @Override
+    public boolean onOptionsItemSelected(android.view.MenuItem item) {
+        if (item.getItemId() == android.R.id.home) {
+            finish();
+            return true;
+        }
+        return super.onOptionsItemSelected(item);
+    }
+
     private void build() {
         list.removeAllViews();
 
-        // ----- Hiển thị -----
+        // ----- HIỂN THỊ (cái gì thuộc về mắt) -----
         section(R.string.grp_appearance);
         row(R.string.set_theme, themeName(), 0, v -> pickTheme());
-        row(R.string.set_font, fontName(), 0, v -> pickFont());
-        slider(R.string.set_font_size, Prefs.FONT_SIZE, 8, 36, 1, Prefs.DEFAULT_FONT_SIZE, new Fmt() {
-            @Override
-            public String format(int v) {
-                return v + " sp";
-            }
-        }, PREVIEW_FONT);
-        slider(R.string.set_line_spacing, Prefs.LINE_SPACING, 10, 20, 1, Prefs.DEFAULT_SPACING, new Fmt() {
-            @Override
-            public String format(int v) {
-                return String.format(Locale.US, "%.1fx", v / 10f);
-            }
-        }, PREVIEW_SPACING);
+        row(R.string.set_typography, typographySummary(), 0, v -> showTypography());
+        toggle(R.string.set_line_numbers, R.string.dsc_lines, Prefs.LINES, Prefs.DEF_LINES);
+        toggle(R.string.set_highlight, R.string.dsc_highlight, Prefs.HIGHLIGHT, true);
+        toggle(R.string.set_cur_line, R.string.dsc_cur_line, Prefs.CUR_LINE, true);
+        toggle(R.string.set_accessory, R.string.dsc_accessory, Prefs.ACCESSORY, true);
+        toggle(R.string.set_status_bar, R.string.dsc_status_bar, Prefs.STATUSBAR, false);
+        toggle(R.string.set_action_row, R.string.dsc_action_row, Prefs.ACTIONS, false);
+        toggle(R.string.set_fullscreen, R.string.dsc_fullscreen, Prefs.FULLSCREEN, false);
+        row(R.string.set_background, bgName(), 0, v -> pickBackground());
+        String bgt = p.getString(Prefs.BG_TYPE, "none");
+        boolean media = "image".equals(bgt) || "video".equals(bgt);
+        if (media) { // chỉ hiện độ đậm nền khi đã chọn ảnh/video
+            slider(R.string.set_overlay, Prefs.OVERLAY, 0, 100, 5, Prefs.MEDIA_OVERLAY, new Fmt() {
+                @Override
+                public String format(int v) {
+                    return v + "%";
+                }
+            }, PREVIEW_NONE);
+        }
         if (p.contains(Prefs.TEXT_COLOR)) {
             row(R.string.set_text_color, "████", p.getInt(Prefs.TEXT_COLOR, Color.BLACK), v -> pickTextColor());
         } else {
             row(R.string.set_text_color, getString(R.string.color_auto), 0, v -> pickTextColor());
         }
-        row(R.string.set_background, bgName(), 0, v -> pickBackground());
-        String bgt = p.getString(Prefs.BG_TYPE, "none");
-        boolean media = "image".equals(bgt) || "video".equals(bgt);
-        slider(R.string.set_overlay, Prefs.OVERLAY, 0, 100, 5, media ? Prefs.MEDIA_OVERLAY : 0, new Fmt() {
-            @Override
-            public String format(int v) {
-                return v + "%";
-            }
-        }, PREVIEW_NONE);
         row(R.string.set_language, langName(), 0, v -> pickLanguage());
-        toggle(R.string.set_fullscreen, R.string.dsc_fullscreen, Prefs.FULLSCREEN, false);
 
-        // ----- Trình soạn thảo -----
+        // ----- SOẠN THẢO (cái gì thuộc về tay gõ phím) -----
         section(R.string.grp_editor);
         toggle(R.string.set_wrap, R.string.dsc_wrap, Prefs.WRAP, Prefs.DEF_WRAP);
-        toggle(R.string.set_line_numbers, R.string.dsc_lines, Prefs.LINES, Prefs.DEF_LINES);
-        toggle(R.string.set_accessory, R.string.dsc_accessory, Prefs.ACCESSORY, true);
         toggle(R.string.set_auto_indent, R.string.dsc_auto_indent, Prefs.AUTOINDENT, true);
-        toggle(R.string.set_tab_spaces, R.string.dsc_tab_spaces, Prefs.TAB_SPACES, Prefs.DEF_TAB_SPACES);
-        slider(R.string.set_tab_size, Prefs.TAB_SIZE, 2, 8, 1, 4, new Fmt() {
+        toggle(R.string.set_auto_pair, R.string.dsc_auto_pair, Prefs.AUTOPAIR, true);
+        slider(R.string.set_tab_size, Prefs.TAB_SIZE, 2, 8, 1, Prefs.DEF_TAB_SIZE, new Fmt() {
             @Override
             public String format(int v) {
-                return String.valueOf(v);
+                return getString(R.string.fmt_spaces, v);
             }
         }, PREVIEW_INDENT);
+        toggle(R.string.set_tab_spaces, R.string.dsc_tab_spaces, Prefs.TAB_SPACES, Prefs.DEF_TAB_SPACES);
         toggle(R.string.set_show_ws, R.string.dsc_show_ws, Prefs.SHOW_WS, false);
         toggle(R.string.set_suggest, R.string.dsc_suggest, Prefs.SUGGEST, false);
-        toggle(R.string.set_highlight, R.string.dsc_highlight, Prefs.HIGHLIGHT, true);
-        toggle(R.string.set_auto_pair, R.string.dsc_auto_pair, Prefs.AUTOPAIR, true);
-        toggle(R.string.set_cur_line, R.string.dsc_cur_line, Prefs.CUR_LINE, true);
-        toggle(R.string.set_action_row, R.string.dsc_action_row, Prefs.ACTIONS, false);
-        toggle(R.string.set_status_bar, R.string.dsc_status_bar, Prefs.STATUSBAR, false);
 
-        // ----- Tệp và hệ thống -----
+        // ----- TỆP VÀ HỆ THỐNG (cái gì thuộc về lưu trữ) -----
         section(R.string.grp_files);
         toggle(R.string.set_restore, R.string.dsc_restore, Prefs.RESTORE, true);
         toggle(R.string.set_auto_save, R.string.dsc_autosave, Prefs.AUTOSAVE, false);
         toggle(R.string.set_backup, R.string.dsc_backup, Prefs.BACKUP, false);
-        row(R.string.set_default_enc, p.getString(Prefs.DEFAULT_ENC, "UTF-8"), 0, v -> pickDefaultEncoding());
-        row(R.string.set_default_eol, eolName(), 0, v -> pickDefaultEol());
+        row(R.string.set_enc_eol, p.getString(Prefs.DEFAULT_ENC, "UTF-8") + "  \u2022  " + eolName(), 0,
+                v -> pickEncEol());
         toggle(R.string.set_root, R.string.dsc_root, Prefs.ROOT, false);
-        row(R.string.set_compiler_url, p.getString(Prefs.COMPILER_URL, Prefs.DEFAULT_COMPILER), 0,
-                v -> askText(R.string.set_compiler_url, Prefs.COMPILER_URL, Prefs.DEFAULT_COMPILER, false));
-        String tok = p.getString(Prefs.COMPILER_TOKEN, "");
-        row(R.string.set_compiler_token, tok.isEmpty() ? getString(R.string.compiler_token_none)
-                        : getString(R.string.compiler_token_set), 0,
-                v -> askText(R.string.set_compiler_token, Prefs.COMPILER_TOKEN, "", true));
+        row(R.string.set_compiler_url, p.getString(Prefs.COMPILER_URL, Prefs.DEFAULT_COMPILER) + "\n"
+                + getString(R.string.dsc_compiler), 0, v -> pickCompiler());
+        row(R.string.set_update, getString(R.string.upd_version, Updater.versionName(this)), 0,
+                v -> Updater.check(this));
+    }
+
+    // ---------- Các mục gộp ----------
+
+    private String typographySummary() {
+        int size = clamp(p.getInt(Prefs.FONT_SIZE, Prefs.DEFAULT_FONT_SIZE), 8, 36);
+        int sp = clamp(p.getInt(Prefs.LINE_SPACING, Prefs.DEFAULT_SPACING), 10, 20);
+        return getString(R.string.typo_summary, fontName(), size, String.format(Locale.US, "%.1fx", sp / 10f));
+    }
+
+    /** Phông chữ + cỡ chữ + giãn dòng trong một hộp thoại: hai thanh trượt, xem trước trực tiếp, nút Xong. */
+    private void showTypography() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(8), dp(24), dp(4));
+
+        final TextView sample = new TextView(this);
+        final SeekBar[] bars = new SeekBar[2];
+        final Runnable refresh = () -> {
+            if (bars[0] == null || bars[1] == null) return;
+            sample.setTextSize(TypedValue.COMPLEX_UNIT_SP, 8 + bars[0].getProgress());
+            sample.setLineSpacing(0f, (10 + bars[1].getProgress()) / 10f);
+        };
+        bars[0] = sliderRow(box, R.string.set_font_size, 8, 36, 1,
+                clamp(p.getInt(Prefs.FONT_SIZE, Prefs.DEFAULT_FONT_SIZE), 8, 36), v -> v + " sp", refresh);
+        bars[1] = sliderRow(box, R.string.set_line_spacing, 10, 20, 1,
+                clamp(p.getInt(Prefs.LINE_SPACING, Prefs.DEFAULT_SPACING), 10, 20),
+                v -> String.format(Locale.US, "%.1fx", v / 10f), refresh);
+
+        sample.setTypeface(previewTypeface());
+        sample.setText(R.string.slider_sample_lines);
+        sample.setPadding(dp(8), dp(16), dp(8), dp(8));
+        box.addView(sample);
+        refresh.run();
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.set_typography)
+                .setView(box)
+                .setPositiveButton(R.string.done, (d, w) -> {
+                    p.edit().putInt(Prefs.FONT_SIZE, 8 + bars[0].getProgress())
+                            .putInt(Prefs.LINE_SPACING, 10 + bars[1].getProgress()).apply();
+                    build();
+                })
+                .setNeutralButton(R.string.set_font, (d, w) -> pickFont())
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private SeekBar sliderRow(LinearLayout box, int labelRes, final int min, int max, final int step, int cur,
+                              final Fmt fmt, final Runnable onChange) {
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        TextView label = new TextView(this);
+        label.setText(labelRes);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        head.addView(label, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView value = new TextView(this);
+        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        value.setTypeface(Typeface.DEFAULT_BOLD);
+        value.setText(fmt.format(cur));
+        head.addView(value);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hp.topMargin = dp(14);
+        box.addView(head, hp);
+
+        SeekBar bar = new SeekBar(this);
+        bar.setMax((max - min) / step);
+        bar.setProgress((cur - min) / step);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar b, int progress, boolean fromUser) {
+                value.setText(fmt.format(min + progress * step));
+                if (onChange != null) onChange.run();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar b) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar b) { }
+        });
+        box.addView(bar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return bar;
+    }
+
+    private void pickEncEol() {
+        String[] items = {getString(R.string.set_default_enc), getString(R.string.set_default_eol)};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.set_enc_eol)
+                .setItems(items, (d, which) -> {
+                    if (which == 0) pickDefaultEncoding();
+                    else pickDefaultEol();
+                })
+                .show();
+    }
+
+    private void pickCompiler() {
+        String[] items = {getString(R.string.set_compiler_url), getString(R.string.set_compiler_token)};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.set_compiler_url)
+                .setItems(items, (d, which) -> {
+                    if (which == 0) askText(R.string.set_compiler_url, Prefs.COMPILER_URL, Prefs.DEFAULT_COMPILER, false);
+                    else askText(R.string.set_compiler_token, Prefs.COMPILER_TOKEN, "", true);
+                })
+                .show();
     }
 
     // ---------- Dựng giao diện ----------
@@ -211,6 +316,14 @@ public class SettingsActivity extends Activity {
         r.addView(v);
         r.setOnClickListener(click);
         list.addView(r);
+        divider();
+    }
+
+    /** Vạch kẻ mảnh giữa các dòng, giúp mắt dò từ tên mục sang công tắc. */
+    private void divider() {
+        View v = new View(this);
+        v.setBackgroundColor(Prefs.isDark(this) ? 0x33FFFFFF : 0x1F000000);
+        list.addView(v, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
     }
 
     /** Dòng bật/tắt: tiêu đề chữ to, mô tả nhỏ màu xám bên dưới, công tắc ở lề phải. */
@@ -240,6 +353,7 @@ public class SettingsActivity extends Activity {
         r.addView(sw);
         r.setOnClickListener(v -> sw.toggle());
         list.addView(r);
+        divider();
     }
 
     // ---------- Thanh trượt + nút Xong ----------
@@ -363,7 +477,7 @@ public class SettingsActivity extends Activity {
     // ---------- Giao diện sáng/tối, màu chữ ----------
 
     private String themeName() {
-        String t = p.getString(Prefs.THEME, "system");
+        String t = p.getString(Prefs.THEME, Prefs.DEF_THEME);
         if ("light".equals(t)) return getString(R.string.theme_light);
         if ("dark".equals(t)) return getString(R.string.theme_dark);
         if ("amoled".equals(t)) return getString(R.string.theme_amoled);
