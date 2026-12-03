@@ -24,9 +24,12 @@
         android:supportsRtl="true"
         android:theme="@style/AppLight">
 
-        <!-- configChanges: xoay màn hình / bàn phím ngoài không tạo lại Activity nên không mất tab đang mở. -->
+        <!-- configChanges: xoay màn hình / bàn phím ngoài không tạo lại Activity nên không mất tab đang mở.
+             alwaysRetainTaskState: để lâu trong nền (chuyển sang game, Zalo, trình duyệt...) hệ thống không dọn
+             sạch tác vụ của app, quay lại vẫn thấy đúng màn hình đang soạn. -->
         <activity
             android:name=".MainActivity"
+            android:alwaysRetainTaskState="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
             android:exported="true"
             android:launchMode="singleTask"

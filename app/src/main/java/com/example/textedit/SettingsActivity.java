@@ -128,13 +128,8 @@ public class SettingsActivity extends Activity {
         row(R.string.set_background, bgName(), 0, v -> pickBackground());
         String bgt = p.getString(Prefs.BG_TYPE, "none");
         boolean media = "image".equals(bgt) || "video".equals(bgt);
-        if (media) { // chỉ hiện độ đậm nền khi đã chọn ảnh/video
-            slider(R.string.set_overlay, Prefs.OVERLAY, 0, 100, 5, Prefs.MEDIA_OVERLAY, new Fmt() {
-                @Override
-                public String format(int v) {
-                    return v + "%";
-                }
-            }, PREVIEW_NONE);
+        if (media) { // chỉ hiện độ đậm nền khi đã chọn ảnh/video; thanh trượt nằm ngay trong dòng, kéo là áp dụng
+            inlineSlider(R.string.set_overlay, Prefs.OVERLAY, 0, 100, 5, Prefs.MEDIA_OVERLAY, v -> v + "%");
         }
         if (p.contains(Prefs.TEXT_COLOR)) {
             row(R.string.set_text_color, "████", p.getInt(Prefs.TEXT_COLOR, Color.BLACK), v -> pickTextColor());
@@ -161,6 +156,7 @@ public class SettingsActivity extends Activity {
         // ----- TỆP VÀ HỆ THỐNG (cái gì thuộc về lưu trữ) -----
         section(R.string.grp_files);
         toggle(R.string.set_restore, R.string.dsc_restore, Prefs.RESTORE, true);
+        toggle(R.string.set_drafts, R.string.dsc_drafts, Prefs.DRAFTS, true);
         toggle(R.string.set_auto_save, R.string.dsc_autosave, Prefs.AUTOSAVE, false);
         toggle(R.string.set_backup, R.string.dsc_backup, Prefs.BACKUP, false);
         row(R.string.set_enc_eol, p.getString(Prefs.DEFAULT_ENC, "UTF-8") + "  \u2022  " + eolName(), 0,
@@ -353,6 +349,57 @@ public class SettingsActivity extends Activity {
         r.addView(sw);
         r.setOnClickListener(v -> sw.toggle());
         list.addView(r);
+        divider();
+    }
+
+    /** Dòng có thanh kéo ngay tại chỗ (không mở hộp thoại): phần trăm nhảy theo ngón tay và lưu ngay khi kéo. */
+    private void inlineSlider(int titleRes, final String key, final int min, final int max, final int step,
+                              int def, final Fmt fmt) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(12), dp(16), dp(8));
+
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        TextView title = new TextView(this);
+        title.setText(titleRes);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        top.addView(title, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        final TextView value = new TextView(this);
+        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        value.setTypeface(Typeface.DEFAULT_BOLD);
+        value.setTextColor(0xFF009688);
+        int cur = clamp(p.getInt(key, def), min, max);
+        value.setText(fmt.format(cur));
+        top.addView(value);
+        box.addView(top);
+
+        SeekBar bar = new SeekBar(this);
+        bar.setMax((max - min) / step);
+        bar.setProgress((cur - min) / step);
+        bar.setPadding(dp(8), dp(10), dp(8), dp(4));
+        bar.setOnTouchListener((v, ev) -> {
+            // Kéo ngang trên thanh trượt thì danh sách không được cuộn dọc theo.
+            if (v.getParent() != null) v.getParent().requestDisallowInterceptTouchEvent(true);
+            return false;
+        });
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar b, int progress, boolean fromUser) {
+                int v = min + progress * step;
+                value.setText(fmt.format(v));
+                if (fromUser) p.edit().putInt(key, v).apply();
+            }
+
+            @Override
+            public void onStartTrackingTouch(SeekBar b) { }
+
+            @Override
+            public void onStopTrackingTouch(SeekBar b) { }
+        });
+        box.addView(bar, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        list.addView(box);
         divider();
     }
 

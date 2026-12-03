@@ -257,4 +257,20 @@
     <string name="upd_open_settings">Mở cài đặt</string>
     <string name="upd_no_apk">Bản phát hành này không có tệp APK.</string>
     <string name="large_file_mode">Tệp lớn (từ 150KB): đã tắt tự xuống dòng và gợi ý bàn phím để gõ mượt hơn.</string>
+    <string name="tbs_open">Mở</string>
+    <string name="tbs_paste">Dán</string>
+    <string name="tbs_copy">Chép</string>
+    <string name="tbs_undo">Lùi</string>
+    <string name="tbs_redo">Tiến</string>
+    <string name="tbs_search">Tìm</string>
+    <string name="tbs_save">Lưu</string>
+    <string name="tbs_run">Chạy</string>
+    <string name="fb_tab_workspace">Workspace</string>
+    <string name="fb_tab_device">Bộ nhớ máy</string>
+    <string name="fb_tab_cloud">Đám mây / Git</string>
+    <string name="fb_text_only">Chỉ hiện tệp văn bản/mã nguồn</string>
+    <string name="drawer_workspace">Workspace</string>
+    <string name="set_drafts">Sao lưu bản nháp ra Workspace</string>
+    <string name="dsc_drafts">Chép các thẻ chưa lưu vào Documents/TextEditWorkspace/.drafts để còn nguyên khi gỡ app hoặc xóa dữ liệu app (cần quyền truy cập tệp)</string>
+    <string name="drafts_restored">Đã khôi phục %1$d bản nháp chưa lưu từ Workspace.</string>
 </resources>

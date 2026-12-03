@@ -237,15 +237,18 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <!-- Hàng nút nhanh: icon + nhãn ngắn, chia đều chiều ngang (fillViewport để trọng số có tác dụng) -->
     <HorizontalScrollView
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:fillViewport="true"
+        android:overScrollMode="never"
         android:scrollbars="none">
 
         <LinearLayout
             android:id="@+id/toolbar_row"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal" />
     </HorizontalScrollView>

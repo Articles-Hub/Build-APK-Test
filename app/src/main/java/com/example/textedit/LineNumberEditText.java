@@ -64,10 +64,14 @@ public class LineNumberEditText extends EditText {
     private final LineIndex index = new LineIndex();
     private char[] buf = new char[0];
 
-    // Nền dòng đang đặt con trỏ
+    // Dòng đang đặt con trỏ: nền bo góc + vành viền sáng + vạch nhấn ở đầu dòng
     private boolean highlightLine = true;
     private int currentLineColor = 0x14FFFFFF;
+    private int currentLineBorder = 0x7700E5FF;
+    private int currentLineAccent = 0xFF00E5FF;
     private Paint linePaint;
+    private Paint lineBorderPaint;
+    private final RectF lineBox = new RectF();
 
     public LineNumberEditText(Context c) {
         super(c);
@@ -92,7 +96,9 @@ public class LineNumberEditText extends EditText {
         setVerticalScrollBarEnabled(false); // đã có thanh cuộn nhanh riêng
         bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         wsPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        linePaint = new Paint();
+        linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lineBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        lineBorderPaint.setStyle(Paint.Style.STROKE);
         ViewConfiguration vc = ViewConfiguration.get(getContext());
         minFling = vc.getScaledMinimumFlingVelocity();
         maxFling = vc.getScaledMaximumFlingVelocity();
@@ -110,9 +116,11 @@ public class LineNumberEditText extends EditText {
         }
     }
 
-    void setHighlightCurrentLine(boolean on, int color) {
+    void setHighlightCurrentLine(boolean on, int fill, int border, int accent) {
         highlightLine = on;
-        currentLineColor = color;
+        currentLineColor = fill;
+        currentLineBorder = border;
+        currentLineAccent = accent;
         invalidate();
     }
 
@@ -508,8 +516,7 @@ public class LineNumberEditText extends EditText {
                 int line = pre.getLineForOffset(sel);
                 int top = pre.getLineTop(line) + getExtendedPaddingTop();
                 int bottom = pre.getLineBottom(line) + getExtendedPaddingTop();
-                linePaint.setColor(currentLineColor);
-                canvas.drawRect(getScrollX(), top, getScrollX() + getWidth(), bottom, linePaint);
+                drawCurrentLine(canvas, top, bottom);
             }
         }
         super.onDraw(canvas);
@@ -526,6 +533,28 @@ public class LineNumberEditText extends EditText {
         }
         if (showNumbers) drawGutter(canvas, layout);
         drawThumb(canvas);
+    }
+
+    /** Nền bo góc 6dp + vành viền 1,2dp + vạch nhấn 3,5dp sát cột số dòng; nằm dưới chữ nên không che code. */
+    private void drawCurrentLine(Canvas canvas, int top, int bottom) {
+        float sx = getScrollX();
+        float left = sx + (showNumbers ? gutterEnd() : 0) + 2 * density;
+        float right = sx + getWidth() - 4 * density;
+        float radius = 6 * density;
+        float stroke = 1.2f * density;
+        lineBox.set(left, top + density, right, bottom - density);
+        linePaint.setStyle(Paint.Style.FILL);
+        linePaint.setColor(currentLineColor);
+        canvas.drawRoundRect(lineBox, radius, radius, linePaint);
+
+        lineBorderPaint.setStrokeWidth(stroke);
+        lineBorderPaint.setColor(currentLineBorder);
+        lineBox.inset(stroke / 2f, stroke / 2f); // nét vẽ nằm trọn trong khung
+        canvas.drawRoundRect(lineBox, radius, radius, lineBorderPaint);
+
+        linePaint.setColor(currentLineAccent);
+        lineBox.set(left, top + 3 * density, left + 3.5f * density, bottom - 3 * density);
+        canvas.drawRoundRect(lineBox, 2 * density, 2 * density, linePaint);
     }
 
     private void drawGutter(Canvas canvas, Layout layout) {

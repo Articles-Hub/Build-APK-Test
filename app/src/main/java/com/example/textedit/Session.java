@@ -18,6 +18,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Lưu các thẻ đang mở (kể cả nội dung chưa lưu) vào bộ nhớ riêng của app để mở lại app là có đủ.
@@ -104,20 +106,131 @@ final class Session {
         return s;
     }
 
+    private static volatile Future<?> lastWrite;
+
     /** Ghi ở luồng nền; các lần ghi được xếp hàng nên lần sau cùng luôn thắng. */
     static void saveAsync(final Context app, final Snapshot snap) {
-        EX.execute(new Runnable() {
+        lastWrite = EX.submit(new Runnable() {
             @Override
             public void run() {
                 try {
                     synchronized (LOCK) {
                         write(app, snap);
+                        mirrorDrafts(app, snap);
                     }
                 } catch (Exception ignored) {
                     // không lưu được phiên thì lần mở sau sẽ bắt đầu trống
                 }
             }
         });
+    }
+
+    /**
+     * Chờ lần ghi gần nhất xong (tối đa timeoutMs). Gọi khi app rời màn hình: máy hay giết tiến trình nền rất nhanh
+     * (nhất là khi chuyển sang game nặng), nên không để lần ghi cuối còn dang dở trên luồng nền.
+     */
+    static void flush(long timeoutMs) {
+        Future<?> f = lastWrite;
+        if (f == null) return;
+        try {
+            f.get(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (Exception ignored) {
+            // hết giờ chờ thì thôi, lần ghi vẫn tiếp tục ở nền
+        }
+    }
+
+    // ---------- Bản nháp sao lưu ra Workspace (còn nguyên khi gỡ app hoặc xóa dữ liệu app) ----------
+
+    private static final String DRAFT_PREFIX = "draft_";
+
+    private static File draftDir(Context app) {
+        if (!Prefs.get(app).getBoolean(Prefs.DRAFTS, true) || !LocalFiles.hasAccess(app)) return null;
+        File ws = LocalFiles.workspace();
+        return ws == null ? null : new File(ws, ".drafts");
+    }
+
+    /** Tên an toàn để làm một phần tên tệp: chỉ chữ, số, '.', '_', '-'; tối đa 40 ký tự. */
+    static String safeName(String n) {
+        if (n == null || n.trim().isEmpty()) return "untitled";
+        String t = n.trim().replaceAll("[^A-Za-z0-9._-]", "_");
+        if (t.length() > 40) t = t.substring(t.length() - 40);
+        return t;
+    }
+
+    /** Sao chép mọi thẻ còn thay đổi chưa lưu (và thẻ chưa đặt tên có chữ) ra TextEditWorkspace/.drafts; xóa bản đã lỗi thời. */
+    private static void mirrorDrafts(Context app, Snapshot snap) {
+        try {
+            File dd = draftDir(app);
+            if (dd == null) return;
+            HashSet<String> keep = new HashSet<>();
+            for (int i = 0; i < snap.items.size(); i++) {
+                Item it = snap.items.get(i);
+                if (it.text.isEmpty()) continue;
+                boolean unsaved = it.dirty || "none".equals(it.type);
+                if (!unsaved) continue;
+                if (!dd.isDirectory() && !dd.mkdirs()) return;
+                String fname = DRAFT_PREFIX + i + "_" + safeName(it.name) + ".txt";
+                Writer w = new OutputStreamWriter(new FileOutputStream(new File(dd, fname)), "UTF-8");
+                try {
+                    w.write(it.text);
+                } finally {
+                    w.close();
+                }
+                keep.add(fname);
+            }
+            File[] old = dd.listFiles();
+            if (old != null) {
+                for (File f : old) {
+                    if (f.getName().startsWith(DRAFT_PREFIX) && !keep.contains(f.getName())) f.delete();
+                }
+                if (keep.isEmpty()) dd.delete(); // chỉ xóa được khi thư mục đã rỗng
+            }
+        } catch (Exception ignored) {
+            // không sao lưu được thì bản chính trong bộ nhớ riêng của app vẫn còn
+        }
+    }
+
+    /**
+     * Khôi phục các bản nháp đã sao lưu ra Workspace thành thẻ chưa lưu. Dùng khi bộ nhớ riêng của app không còn
+     * phiên nào (vừa gỡ cài lại hoặc xóa dữ liệu). Trả về null nếu không có bản nháp.
+     */
+    static ArrayList<Doc> loadDrafts(Context ctx) {
+        try {
+            File dd = draftDir(ctx);
+            if (dd == null || !dd.isDirectory()) return null;
+            File[] fs = dd.listFiles();
+            if (fs == null) return null;
+            java.util.Arrays.sort(fs, new java.util.Comparator<File>() {
+                @Override
+                public int compare(File x, File y) {
+                    return Integer.compare(indexOfDraft(x.getName()), indexOfDraft(y.getName()));
+                }
+            });
+            ArrayList<Doc> out = new ArrayList<>();
+            for (File f : fs) {
+                String n = f.getName();
+                if (!n.startsWith(DRAFT_PREFIX) || !n.endsWith(".txt") || f.length() > CAP) continue;
+                Doc d = new Doc();
+                d.text = readFile(f);
+                int us = n.indexOf('_', DRAFT_PREFIX.length());
+                String name = us < 0 ? "" : n.substring(us + 1, n.length() - 4);
+                d.name = name.isEmpty() || "untitled".equals(name) ? null : name;
+                d.forceDirty = true;
+                out.add(d);
+            }
+            return out.isEmpty() ? null : out;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static int indexOfDraft(String n) {
+        try {
+            int us = n.indexOf('_', DRAFT_PREFIX.length());
+            return Integer.parseInt(n.substring(DRAFT_PREFIX.length(), us));
+        } catch (Exception e) {
+            return Integer.MAX_VALUE;
+        }
     }
 
     static void clearAsync(final Context app) {

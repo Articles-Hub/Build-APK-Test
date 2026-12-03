@@ -23,6 +23,21 @@ final class LocalFiles {
         return Environment.getExternalStorageDirectory();
     }
 
+    /**
+     * Thư mục làm việc cố định nằm NGOÀI bộ nhớ riêng của app (Documents/TextEditWorkspace): gỡ app hay xóa dữ liệu
+     * app thì script trong đó vẫn còn. Tự tạo nếu chưa có; trả null nếu chưa có quyền truy cập bộ nhớ.
+     */
+    static File workspace() {
+        try {
+            File docs = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS);
+            File w = new File(docs, "TextEditWorkspace");
+            if (!w.isDirectory() && !w.mkdirs() && !w.isDirectory()) return null;
+            return w;
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     /** Thẻ nhớ ngoài / USB (không gồm bộ nhớ trong). */
     static List<File> sdCards(Context c) {
         ArrayList<File> out = new ArrayList<>();

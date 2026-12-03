@@ -248,6 +248,8 @@ public class MainActivity extends Activity {
         buildMiniBar();
         setupSearchPanel();
         buildDrawer();
+        // Có quyền bộ nhớ rồi thì tạo sẵn Documents/TextEditWorkspace (không có quyền thì bỏ qua, không báo lỗi).
+        if (LocalFiles.hasAccess(this)) LocalFiles.workspace();
         ActionBar ab = getActionBar();
         if (ab != null) {
             ab.setDisplayHomeAsUpEnabled(true);
@@ -281,6 +283,14 @@ public class MainActivity extends Activity {
             if (restored != null) {
                 sDocs.addAll(restored);
                 sCur = curOut[0];
+            } else {
+                // Bộ nhớ riêng của app trống (vừa gỡ cài lại / xóa dữ liệu): lấy lại bản nháp đã sao lưu ở Workspace.
+                ArrayList<Doc> drafts = Session.loadDrafts(this);
+                if (drafts != null) {
+                    sDocs.addAll(drafts);
+                    sCur = 0;
+                    Toast.makeText(this, getString(R.string.drafts_restored, drafts.size()), Toast.LENGTH_LONG).show();
+                }
             }
         }
         if (sDocs.isEmpty()) {
@@ -336,6 +346,14 @@ public class MainActivity extends Activity {
         uiHandler.removeCallbacks(sessionTask);
         saveSession();
         if (bgVideo.isPlaying()) bgVideo.pause();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // Vừa rời app (chuyển sang game, Zalo, trình duyệt...) máy có thể giết tiến trình rất nhanh:
+        // chờ lần ghi phiên cuối cùng hoàn tất trước khi app bị đóng băng.
+        Session.flush(2500);
     }
 
     @Override
@@ -1334,7 +1352,7 @@ public class MainActivity extends Activity {
         int alpha = overlayPct * 255 / 100;
         int panel = Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base));
         FrameLayout.LayoutParams elp = (FrameLayout.LayoutParams) editor.getLayoutParams();
-        int m = bgMedia ? dp(8) : 0;
+        int m = 0; // khung chữ sát mép: không còn "viền" dày quanh vùng code khi bật ảnh/video nền
         if (elp.leftMargin != m) {
             elp.setMargins(m, m, m, m);
             editor.setLayoutParams(elp);
@@ -1342,7 +1360,7 @@ public class MainActivity extends Activity {
         if (bgMedia) {
             GradientDrawable card = new GradientDrawable();
             card.setColor(panel);
-            card.setCornerRadius(dp(10));
+            card.setCornerRadius(0f);
             editor.setBackground(card);
             bgDim.setBackgroundColor(Color.argb(0x66, Color.red(base), Color.green(base), Color.blue(base)));
             bgDim.setVisibility(View.VISIBLE);
@@ -1351,7 +1369,11 @@ public class MainActivity extends Activity {
             bgDim.setVisibility(View.GONE);
         }
         editor.setGutterColor(lightText ? (black ? 0xFF0A0A0A : 0xFF262626) : 0xFFF2F2F2);
-        editor.setHighlightCurrentLine(p.getBoolean(Prefs.CUR_LINE, true), lightText ? 0x16FFFFFF : 0x16000000);
+        // Dòng hiện tại: nền #16FFFFFF + vành viền sáng + vạch nhấn (xanh lơ ở nền tối, xanh ngọc ở nền sáng).
+        editor.setHighlightCurrentLine(p.getBoolean(Prefs.CUR_LINE, true),
+                lightText ? 0x16FFFFFF : 0x16000000,
+                lightText ? 0x7700E5FF : 0x77009688,
+                lightText ? 0xFF00E5FF : 0xFF009688);
 
         editor.setHorizontallyScrolling(!p.getBoolean(Prefs.WRAP, Prefs.DEF_WRAP));
         editor.setShowLineNumbers(p.getBoolean(Prefs.LINES, Prefs.DEF_LINES));
@@ -1567,44 +1589,74 @@ public class MainActivity extends Activity {
     // Thanh công cụ mini
     // =====================================================================
 
+    /**
+     * Hàng nút nhanh: 8 nút, mỗi nút một icon vector ở trên và nhãn ngắn ở dưới, chia đều chiều ngang
+     * nên chữ "Chạy" không bao giờ bị cắt. Máy quá hẹp thì hàng tự cuộn ngang thay vì cắt chữ.
+     */
     private void buildToolbar() {
         LinearLayout row = (LinearLayout) findViewById(R.id.toolbar_row);
-        tbButton(row, R.string.action_open, new Runnable() { public void run() { pickFile(); } });
-        tbButton(row, R.string.tb_paste, new Runnable() { public void run() { pasteText(); } });
-        tbButton(row, R.string.tb_copy, new Runnable() { public void run() { copyText(); } });
-        tbButton(row, R.string.tb_undo, new Runnable() { public void run() { undo(); } });
-        tbButton(row, R.string.tb_redo, new Runnable() { public void run() { redo(); } });
-        tbButton(row, R.string.tb_search, new Runnable() { public void run() { showSearch(false); } });
-        tbButton(row, R.string.action_save, new Runnable() { public void run() { save(); } });
-        tbButton(row, R.string.tb_run, new Runnable() { public void run() { runFile(); } });
-        tbButton(row, R.string.pp_indent, new Runnable() { public void run() { shiftIndent(true); } });
-        tbButton(row, R.string.pp_outdent, new Runnable() { public void run() { shiftIndent(false); } });
-        tbButton(row, R.string.action_color, new Runnable() { public void run() { pickColor(); } });
-        tbButton(row, R.string.tb_close, new Runnable() { public void run() { closeTab(sCur); } });
+        row.removeAllViews();
+        tbButton(row, R.drawable.ic_folder, R.string.tbs_open, false, new Runnable() { public void run() { pickFile(); } });
+        tbButton(row, R.drawable.ic_paste, R.string.tbs_paste, false, new Runnable() { public void run() { pasteText(); } });
+        tbButton(row, R.drawable.ic_copy, R.string.tbs_copy, false, new Runnable() { public void run() { copyText(); } });
+        tbButton(row, R.drawable.ic_undo, R.string.tbs_undo, false, new Runnable() { public void run() { undo(); } });
+        tbButton(row, R.drawable.ic_redo, R.string.tbs_redo, false, new Runnable() { public void run() { redo(); } });
+        tbButton(row, R.drawable.ic_search, R.string.tbs_search, false, new Runnable() { public void run() { showSearch(false); } });
+        tbButton(row, R.drawable.ic_save, R.string.tbs_save, false, new Runnable() { public void run() { save(); } });
+        tbButton(row, R.drawable.ic_play, R.string.tbs_run, true, new Runnable() { public void run() { runFile(); } });
     }
 
-    private void tbButton(LinearLayout row, int labelRes, final Runnable action) {
-        Button b = new Button(this, null, android.R.attr.borderlessButtonStyle);
-        b.setText(labelRes);
-        b.setAllCaps(false);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        b.setMinWidth(0);
-        b.setMinimumWidth(0);
-        b.setPadding(dp(12), 0, dp(12), 0);
+    private void tbButton(LinearLayout row, int iconRes, int labelRes, boolean accent, final Runnable action) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(4), dp(4), dp(4), dp(4));
+        b.setTag(accent ? "accent" : "plain");
+        TypedValue ripple = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+        if (ripple.resourceId != 0) b.setBackgroundResource(ripple.resourceId);
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(iconRes);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        b.addView(icon, new LinearLayout.LayoutParams(dp(22), dp(22)));
+
+        TextView label = new TextView(this);
+        label.setText(labelRes);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        label.setSingleLine(true);
+        label.setGravity(Gravity.CENTER);
+        label.setPadding(0, dp(2), 0, 0);
+        b.addView(label, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        b.setContentDescription(getString(labelRes));
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 action.run();
             }
         });
-        row.addView(b);
+        // WRAP_CONTENT + trọng số 1: mỗi nút luôn đủ rộng cho nhãn của nó (không cắt chữ "Chạy"), phần thừa của chiều
+        // ngang chia đều cho các nút; nếu tổng chiều rộng vẫn lớn hơn màn hình thì cả hàng cuộn ngang.
+        b.setMinimumWidth(dp(44));
+        row.addView(b, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48), 1f));
     }
 
+    /** Tô màu icon và nhãn; riêng nút Chạy dùng màu nhấn xanh ngọc để nổi bật. */
     private void tintToolbar(int color) {
         LinearLayout row = (LinearLayout) findViewById(R.id.toolbar_row);
+        int accent = dark ? 0xFF26A69A : 0xFF00796B;
         for (int i = 0; i < row.getChildCount(); i++) {
             View v = row.getChildAt(i);
-            if (v instanceof Button) ((Button) v).setTextColor(color);
+            if (!(v instanceof LinearLayout)) continue;
+            int c = "accent".equals(v.getTag()) ? accent : color;
+            LinearLayout b = (LinearLayout) v;
+            for (int k = 0; k < b.getChildCount(); k++) {
+                View c2 = b.getChildAt(k);
+                if (c2 instanceof ImageView) ((ImageView) c2).setColorFilter(c);
+                else if (c2 instanceof TextView) ((TextView) c2).setTextColor(c);
+            }
         }
     }
 
@@ -1943,9 +1995,41 @@ public class MainActivity extends Activity {
                             public void run() {
                                 pickFileAt(null);
                             }
+                        }, new Runnable() {
+                            @Override
+                            public void run() {
+                                showCloudMenu();
+                            }
                         });
             }
         });
+    }
+
+    /** Tab "Đám mây / Git" của trình duyệt file: máy chủ FTP/SFTP, GitHub, GitLab, Drive, Dropbox, OneDrive. */
+    private void showCloudMenu() {
+        final String[] names = {getString(R.string.drawer_ftp), getString(R.string.drawer_sftp),
+                getString(R.string.drawer_github), getString(R.string.drawer_gitlab), getString(R.string.drawer_drive),
+                getString(R.string.drawer_dropbox), getString(R.string.drawer_onedrive),
+                getString(R.string.drawer_system_picker)};
+        final Runnable[] acts = {server(0), server(2), server(3), server(4),
+                cloud("com.google.android.apps.docs", R.string.drawer_drive),
+                cloud("com.dropbox.android", R.string.drawer_dropbox),
+                cloud("com.microsoft.skydrive", R.string.drawer_onedrive),
+                new Runnable() {
+                    @Override
+                    public void run() {
+                        pickFileAt(null);
+                    }
+                }};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.fb_tab_cloud)
+                .setItems(names, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        acts[which].run();
+                    }
+                })
+                .show();
     }
 
     /** Chạy then khi đã có quyền bộ nhớ; chưa có thì giải thích rồi xin quyền. */
@@ -1980,6 +2064,7 @@ public class MainActivity extends Activity {
         Runnable r = afterStorageGrant;
         afterStorageGrant = null;
         if (LocalFiles.hasAccess(this)) {
+            LocalFiles.workspace();
             if (r != null) r.run();
         } else {
             Toast.makeText(this, R.string.storage_perm_denied, Toast.LENGTH_LONG).show();
@@ -2206,10 +2291,13 @@ public class MainActivity extends Activity {
     /** Lưu thành bằng trình duyệt file riêng (có ô nhập tên file và nút tạo thư mục). */
     private void saveAsLocal() {
         final String name = suggestedName();
+        final boolean untitled = cur().backend == null;
         withStorageAccess(new Runnable() {
             @Override
             public void run() {
-                FileBrowser.showSave(MainActivity.this, LocalFiles.startDir(MainActivity.this), name,
+                // Thẻ "Chưa đặt tên" lưu nhanh sẽ trỏ thẳng vào Workspace (Documents/TextEditWorkspace).
+                File ws = untitled ? LocalFiles.workspace() : null;
+                FileBrowser.showSave(MainActivity.this, ws != null ? ws : LocalFiles.startDir(MainActivity.this), name,
                         new FileBrowser.SaveListener() {
                             @Override
                             public void onSave(File f) {
@@ -2220,9 +2308,29 @@ public class MainActivity extends Activity {
                             public void run() {
                                 saveAsDevice();
                             }
+                        }, new Runnable() {
+                            @Override
+                            public void run() {
+                                showSaveCloudMenu();
+                            }
                         });
             }
         });
+    }
+
+    /** Tab "Đám mây / Git" khi lưu: máy chủ và Git đi qua màn hình kết nối, còn Drive/Dropbox/OneDrive qua bộ chọn hệ thống. */
+    private void showSaveCloudMenu() {
+        String[] items = {getString(R.string.save_where_remote), getString(R.string.save_where_system)};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.fb_tab_cloud)
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int which) {
+                        if (which == 0) saveAsRemote();
+                        else saveAsDevice();
+                    }
+                })
+                .show();
     }
 
     /** Lưu thành bằng trình chọn của hệ thống (dùng cho Drive, Dropbox, OneDrive). */
@@ -2802,7 +2910,7 @@ public class MainActivity extends Activity {
     private void scheduleSession() {
         if (!restoreEnabled) return;
         uiHandler.removeCallbacks(sessionTask);
-        uiHandler.postDelayed(sessionTask, 4000);
+        uiHandler.postDelayed(sessionTask, 1500); // ngừng gõ 1,5 giây là lưu nháp
     }
 
     private void saveSession() {
@@ -2868,6 +2976,13 @@ public class MainActivity extends Activity {
         drawerDivider();
 
         // Nhóm 2: bộ nhớ máy
+        drawerItem("\u2B50", getString(R.string.drawer_workspace), fg, new Runnable() {
+            @Override
+            public void run() {
+                File w = LocalFiles.hasAccess(MainActivity.this) ? LocalFiles.workspace() : null;
+                browseLocal(w != null ? w : LocalFiles.primary());
+            }
+        });
         drawerItem("\uD83D\uDCF1", getString(R.string.drawer_internal), fg, new Runnable() {
             @Override
             public void run() {

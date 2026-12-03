@@ -64,13 +64,17 @@ final class FileBrowser {
         long modified;
     }
 
-    /** systemPicker: chạy khi người dùng chọn "Bộ chọn tệp hệ thống" (SAF) trong menu ⋮; có thể null. */
-    static void showOpen(Activity a, File start, OpenListener l, Runnable systemPicker) {
-        new FileBrowser(a, false, start, null, l, null, systemPicker).show();
+    /**
+     * systemPicker: chạy khi người dùng chọn "Bộ chọn tệp hệ thống" (SAF) trong menu ⋮; có thể null.
+     * cloudMenu: chạy khi chạm tab "Đám mây / Git" (trình duyệt tự đóng trước); có thể null.
+     */
+    static void showOpen(Activity a, File start, OpenListener l, Runnable systemPicker, Runnable cloudMenu) {
+        new FileBrowser(a, false, start, null, l, null, systemPicker, cloudMenu).show();
     }
 
-    static void showSave(Activity a, File start, String name, SaveListener l, Runnable systemPicker) {
-        new FileBrowser(a, true, start, name, null, l, systemPicker).show();
+    static void showSave(Activity a, File start, String name, SaveListener l, Runnable systemPicker,
+                         Runnable cloudMenu) {
+        new FileBrowser(a, true, start, name, null, l, systemPicker, cloudMenu).show();
     }
 
     private final Activity act;
@@ -80,6 +84,7 @@ final class FileBrowser {
     private final String suggestedName;
     private final Dialog dialog;
     private final Runnable systemPicker;
+    private final Runnable cloudMenu;
 
     private final boolean dark;
     private final boolean black;
@@ -105,9 +110,10 @@ final class FileBrowser {
     private File start;
 
     private FileBrowser(Activity a, boolean saveMode, File start, String name, OpenListener ol, SaveListener sl,
-                        Runnable systemPicker) {
+                        Runnable systemPicker, Runnable cloudMenu) {
         this.act = a;
         this.systemPicker = systemPicker;
+        this.cloudMenu = cloudMenu;
         this.saveMode = saveMode;
         this.openListener = ol;
         this.saveListener = sl;
@@ -168,6 +174,34 @@ final class FileBrowser {
             }
         }));
         root.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56)));
+
+        // --- thanh chuyển nhanh: Workspace | Bộ nhớ máy | Đám mây / Git ---
+        LinearLayout tabs = new LinearLayout(act);
+        tabs.setOrientation(LinearLayout.HORIZONTAL);
+        tabs.setBackgroundColor(crumbBg);
+        tabViews[0] = quickTab("\u2B50  " + act.getString(R.string.fb_tab_workspace), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                File w = LocalFiles.workspace();
+                if (w == null) Toast.makeText(act, R.string.fb_unreadable, Toast.LENGTH_SHORT).show();
+                else load(w);
+            }
+        });
+        tabViews[1] = quickTab("\uD83D\uDCF1  " + act.getString(R.string.fb_tab_device), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                load(LocalFiles.primary());
+            }
+        });
+        tabViews[2] = quickTab("\u2601  " + act.getString(R.string.fb_tab_cloud), new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                dialog.dismiss();
+                if (cloudMenu != null) cloudMenu.run();
+            }
+        });
+        for (TextView t : tabViews) tabs.addView(t, new LinearLayout.LayoutParams(0, dp(44), 1f));
+        root.addView(tabs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
 
         // --- thanh đường dẫn ---
         crumbScroll = new HorizontalScrollView(act);
@@ -278,6 +312,40 @@ final class FileBrowser {
         load(first);
     }
 
+    private final TextView[] tabViews = new TextView[3];
+
+    private TextView quickTab(String text, View.OnClickListener l) {
+        TextView t = new TextView(act);
+        t.setText(text);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        t.setSingleLine(true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(4), 0, dp(4), 0);
+        TypedValue tv = new TypedValue();
+        if (act.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, tv, true)) {
+            t.setBackgroundResource(tv.resourceId);
+        }
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** Tab đang đứng: chữ xanh ngọc đậm. Workspace sáng khi đường dẫn nằm trong Documents/TextEditWorkspace. */
+    private void updateTabs() {
+        if (tabViews[0] == null) return;
+        File w = LocalFiles.workspace();
+        boolean inWorkspace = false;
+        if (dir != null && w != null) {
+            String d = dir.getAbsolutePath();
+            String ws = w.getAbsolutePath();
+            inWorkspace = d.equals(ws) || d.startsWith(ws + File.separator);
+        }
+        for (int i = 0; i < 3; i++) {
+            boolean on = (i == 0 && inWorkspace) || (i == 1 && !inWorkspace);
+            tabViews[i].setTextColor(on ? TEAL : sub);
+            tabViews[i].setTypeface(on ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        }
+    }
+
     private TextView headerButton(String text, View.OnClickListener l) {
         TextView t = new TextView(act);
         t.setText(text);
@@ -300,6 +368,7 @@ final class FileBrowser {
         final int token = ++loadToken;
         final String sortBy = Prefs.get(act).getString(Prefs.SORT, "name");
         final boolean showHidden = Prefs.get(act).getBoolean(Prefs.HIDDEN, false);
+        final boolean textOnly = Prefs.get(act).getBoolean(Prefs.TEXT_ONLY, true);
         Net.run(new Net.Task<ArrayList<Entry>>() {
             @Override
             public ArrayList<Entry> call() {
@@ -312,6 +381,7 @@ final class FileBrowser {
                     e.name = f.getName();
                     if (!showHidden && e.name.startsWith(".")) continue;
                     e.dir = f.isDirectory();
+                    if (textOnly && (e.dir ? FileFilters.isJunkDir(e.name) : !FileFilters.showFile(f, e.name))) continue;
                     e.modified = f.lastModified();
                     if (!e.dir) e.size = f.length();
                     out.add(e);
@@ -386,14 +456,21 @@ final class FileBrowser {
         MenuItem hid = pm.getMenu().add(0, 1, 0, R.string.fb_hidden);
         hid.setCheckable(true);
         hid.setChecked(Prefs.get(act).getBoolean(Prefs.HIDDEN, false));
-        if (systemPicker != null) pm.getMenu().add(0, 2, 1, R.string.fb_system_picker);
-        pm.getMenu().add(0, 3, 2, R.string.close);
+        MenuItem txt = pm.getMenu().add(0, 4, 1, R.string.fb_text_only);
+        txt.setCheckable(true);
+        txt.setChecked(Prefs.get(act).getBoolean(Prefs.TEXT_ONLY, true));
+        if (systemPicker != null) pm.getMenu().add(0, 2, 2, R.string.fb_system_picker);
+        pm.getMenu().add(0, 3, 3, R.string.close);
         pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(MenuItem item) {
                 if (item.getItemId() == 1) {
                     boolean on = !Prefs.get(act).getBoolean(Prefs.HIDDEN, false);
                     Prefs.get(act).edit().putBoolean(Prefs.HIDDEN, on).apply();
+                    if (dir != null) load(dir);
+                } else if (item.getItemId() == 4) {
+                    boolean on = !Prefs.get(act).getBoolean(Prefs.TEXT_ONLY, true);
+                    Prefs.get(act).edit().putBoolean(Prefs.TEXT_ONLY, on).apply();
                     if (dir != null) load(dir);
                 } else if (item.getItemId() == 2) {
                     dialog.dismiss();
@@ -410,6 +487,7 @@ final class FileBrowser {
     private void refreshAll() {
         adapter.notifyDataSetChanged();
         buildCrumbs();
+        updateTabs();
         updateFooter();
         if (entries.isEmpty()) {
             emptyView.setText(R.string.fb_empty);
