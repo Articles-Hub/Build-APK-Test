@@ -50,6 +50,7 @@ final class Prefs {
     static final String BACKUP = "backup_file";         // tạo file .bak trước khi ghi đè
     static final String SORT = "fb_sort";               // name | date | size | type
     static final String HIDDEN = "fb_hidden";           // hiện file ẩn trong trình duyệt file
+    static final String MINIBAR = "minibar_items";      // danh sách nút Mini Bar do người dùng tuỳ biến (MiniBar.encode)
     static final String DRAFTS = "drafts_backup";       // sao lưu bản nháp chưa lưu ra Workspace (mặc định bật)
     static final String TEXT_ONLY = "fb_text_only";     // chỉ hiện tệp văn bản/mã nguồn, ẩn thư mục rác (mặc định bật)
 

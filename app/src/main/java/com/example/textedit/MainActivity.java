@@ -6,6 +6,7 @@ import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
@@ -15,7 +16,10 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.Typeface;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -63,6 +67,7 @@ import android.widget.Toast;
 import android.widget.VideoView;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
@@ -118,14 +123,6 @@ public class MainActivity extends Activity {
     private HorizontalScrollView miniBarScroll;
     private LinearLayout miniBarContainer;
     private LinearLayout rootCol;
-
-    // Mini Bar: phím Tab + 32 ký hiệu chia 4 cụm theo tần suất ngón cái chạm (cụm dùng nhiều nhất nằm sát bên trái).
-    // Giữ phím Tab 0,5 giây = thụt lề lùi (Shift+Tab).
-    private static final String[][] MINI_CLUSTERS = {
-            {"Tab", "(", ")", "{", "}", "[", "]"},                              // cấu trúc & ngoặc
-            {"\"", "'", "=", ":", ";", ".", ","},                               // chuỗi & gán
-            {"+", "-", "*", "/", "<", ">", "!", "&", "|"},                      // toán tử & logic
-            {"_", "\\", "?", "#", "$", "@", "%", "^", "~", "`"}};               // ký tự đặc biệt
 
     private static final int REQ_STORAGE = 3;
     private static final int REQ_STORAGE_SETTINGS = 4;
@@ -2099,6 +2096,10 @@ public class MainActivity extends Activity {
             storageResult();
             return;
         }
+        if (requestCode == REQ_MINI_ICON) { // cả khi huỷ cũng phải mở lại hộp thoại sửa nút
+            miniIconPicked(resultCode, data);
+            return;
+        }
         if (resultCode != RESULT_OK || data == null) return;
         if (requestCode == REQ_OPEN) {
             ArrayList<Uri> uris = new ArrayList<>();
@@ -3239,78 +3240,537 @@ public class MainActivity extends Activity {
     }
 
     // =====================================================================
-    // Mini Bar: Tab + 32 ký hiệu lập trình (4 cụm)
+    // Mini Bar tuỳ chỉnh: cụm icon nhanh + 32 ký hiệu + nút ⊕. Nhấn giữ một nút để đổi chữ, gắn ảnh PNG,
+    // viết đoạn code mẫu hoặc xóa nút; cấu hình lưu trong Cài đặt (MiniBar.encode).
     // =====================================================================
 
-    private static final String CLUSTER_DIVIDER = "cluster-divider";
+    private static final String MB_SEP = "mb-sep";
+    private static final String MB_TINT = "mb-tint";   // icon có sẵn: tô màu xanh ngọc để tách khỏi cụm ký hiệu
+    private static final String MB_RAW = "mb-raw";     // ảnh người dùng chọn: giữ nguyên màu gốc
+    private static final String MB_PLUS = "mb-plus";
+    private static final int REQ_MINI_ICON = 5;
+    private static final int MINI_ICON_PX = 128;
+
+    private List<MiniBar.Item> miniItems = new ArrayList<>();
+    private int miniBarColor = 0xFFE0E0E0;
+    private int miniEditIndex = -1;       // vị trí nút đang sửa (-1: nút mới, sẽ thêm vào cuối thanh)
+    private MiniBar.Item miniDraft;       // bản nháp đang sửa, giữ lại trong lúc mở trình chọn ảnh
 
     private void buildMiniBar() {
+        miniItems = MiniBar.load(Prefs.get(this));
         miniBarContainer.removeAllViews();
-        int width = dp(44);
         TypedValue ripple = new TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
-        for (int c = 0; c < MINI_CLUSTERS.length; c++) {
-            if (c > 0) { // vạch mảnh ngăn giữa các cụm để ngón cái dò đúng nhóm
+        for (int i = 0; i < miniItems.size(); i++) {
+            final int idx = i;
+            final MiniBar.Item it = miniItems.get(i);
+            if (it.kind == MiniBar.SEP) {
+                // Vạch ngăn cụm mảnh 1dp nhưng vùng chạm rộng 9dp để nhấn giữ xóa được.
                 View div = new View(this);
-                div.setTag(CLUSTER_DIVIDER);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.max(1, dp(1)), dp(20));
-                lp.leftMargin = dp(2);
-                lp.rightMargin = dp(2);
-                miniBarContainer.addView(div, lp);
-            }
-            for (final String sym : MINI_CLUSTERS[c]) {
-                TextView b = new TextView(this);
-                b.setText(sym);
-                b.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
-                b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-                b.setGravity(Gravity.CENTER);
-                b.setLayoutParams(new LinearLayout.LayoutParams(width, LinearLayout.LayoutParams.MATCH_PARENT));
-                if (ripple.resourceId != 0) b.setBackgroundResource(ripple.resourceId);
-                b.setContentDescription(sym);
-                b.setOnClickListener(new View.OnClickListener() {
+                div.setTag(MB_SEP);
+                div.setOnLongClickListener(new View.OnLongClickListener() {
                     @Override
-                    public void onClick(View v) {
-                        v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
-                        insertSymbolSmart(sym);
+                    public boolean onLongClick(View v) {
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                        showMiniBarEditor(idx, it.copy());
+                        return true;
                     }
                 });
-                if ("Tab".equals(sym)) {
-                    // Chạm giữ Tab: thụt lề lùi (Shift+Tab), không phải mở menu phụ để kéo dòng về bên trái.
-                    b.setOnLongClickListener(new View.OnLongClickListener() {
-                        @Override
-                        public boolean onLongClick(View v) {
-                            v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-                            if (blockedByReadOnly()) return true;
-                            if (!editor.hasFocus()) editor.requestFocus();
-                            tabKey(true);
-                            return true;
-                        }
-                    });
-                }
-                miniBarContainer.addView(b);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(9), dp(20));
+                lp.gravity = Gravity.CENTER_VERTICAL;
+                miniBarContainer.addView(div, lp);
+                continue;
             }
+            miniBarContainer.addView(miniButton(idx, it, ripple),
+                    new LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.MATCH_PARENT));
         }
+
+        ImageView plus = new ImageView(this);
+        plus.setTag(MB_PLUS);
+        plus.setImageResource(R.drawable.ic_add_circle);
+        plus.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        if (ripple.resourceId != 0) plus.setBackgroundResource(ripple.resourceId);
+        plus.setPadding(dp(11), dp(9), dp(11), dp(9));
+        plus.setContentDescription(getString(R.string.mb_add_title));
+        plus.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showMiniBarAddMenu();
+            }
+        });
+        miniBarContainer.addView(plus, new LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.MATCH_PARENT));
+    }
+
+    private View miniButton(final int idx, final MiniBar.Item it, TypedValue ripple) {
+        String spec = MiniBar.effectiveIcon(it);
+        Drawable icon = spec.isEmpty() ? null : miniIcon(spec);
+        View v;
+        if (icon != null) {
+            ImageView iv = new ImageView(this);
+            iv.setImageDrawable(icon);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setTag(spec.startsWith(MiniBar.ICON_FILE) ? MB_RAW : MB_TINT);
+            v = iv;
+        } else {
+            TextView t = new TextView(this);
+            String label = MiniBar.displayLabel(it);
+            t.setText(label);
+            t.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, label.codePointCount(0, label.length()) > 2 ? 12 : 15);
+            t.setGravity(Gravity.CENTER);
+            t.setSingleLine(true);
+            v = t;
+        }
+        if (ripple.resourceId != 0) v.setBackgroundResource(ripple.resourceId);
+        if (icon != null) v.setPadding(dp(11), dp(9), dp(11), dp(9)); // đặt sau nền để nền không ghi đè khoảng đệm
+        v.setContentDescription(it.kind == MiniBar.ACTION ? miniActionName(it.value) : MiniBar.displayLabel(it));
+        v.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View c) {
+                c.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+                runMiniItem(it);
+            }
+        });
+        v.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override
+            public boolean onLongClick(View c) {
+                c.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                showMiniBarEditor(idx, it.copy());
+                return true;
+            }
+        });
+        return v;
+    }
+
+    private Drawable miniIcon(String spec) {
+        try {
+            if (spec.startsWith(MiniBar.ICON_RES)) {
+                int id = getResources().getIdentifier(spec.substring(MiniBar.ICON_RES.length()), "drawable",
+                        getPackageName());
+                return id == 0 ? null : getResources().getDrawable(id, getTheme());
+            }
+            if (spec.startsWith(MiniBar.ICON_FILE)) {
+                File f = new File(spec.substring(MiniBar.ICON_FILE.length()));
+                if (!f.isFile()) return null;
+                Bitmap bm = BitmapFactory.decodeFile(f.getAbsolutePath());
+                return bm == null ? null : new BitmapDrawable(getResources(), bm);
+            }
+        } catch (Exception | OutOfMemoryError ignored) {
+            // ảnh hỏng: rơi về nút chữ
+        }
+        return null;
+    }
+
+    private Drawable miniSepDrawable(int color) {
+        return new InsetDrawable(new ColorDrawable(color), dp(4), 0, dp(4), 0);
     }
 
     private void tintMiniBar(int color) {
+        miniBarColor = color;
+        int accent = dark ? 0xFF26A69A : 0xFF00796B;
         for (int i = 0; i < miniBarContainer.getChildCount(); i++) {
             View v = miniBarContainer.getChildAt(i);
-            if (v instanceof TextView) ((TextView) v).setTextColor(color);
-            else if (CLUSTER_DIVIDER.equals(v.getTag())) v.setBackgroundColor((color & 0x00FFFFFF) | 0x55000000);
+            Object tag = v.getTag();
+            if (v instanceof TextView) {
+                ((TextView) v).setTextColor(color);
+            } else if (MB_SEP.equals(tag)) {
+                v.setBackground(miniSepDrawable((color & 0x00FFFFFF) | 0x55000000));
+            } else if (v instanceof ImageView) {
+                ImageView iv = (ImageView) v;
+                if (MB_TINT.equals(tag)) iv.setColorFilter(accent);
+                else if (MB_PLUS.equals(tag)) iv.setColorFilter((color & 0x00FFFFFF) | 0xAA000000);
+                else iv.clearColorFilter();
+            }
         }
     }
 
+    private void saveMiniBar() {
+        MiniBar.save(Prefs.get(this), miniItems);
+        buildMiniBar();
+        tintMiniBar(miniBarColor);
+    }
+
+    private String miniActionName(String code) {
+        switch (code) {
+            case MiniBar.TAB:
+                return getString(R.string.mb_act_tab);
+            case MiniBar.UNTAB:
+                return getString(R.string.mb_act_untab);
+            case MiniBar.PASTE:
+                return getString(R.string.mb_act_paste);
+            case MiniBar.COPY:
+                return getString(R.string.mb_act_copy);
+            case MiniBar.UNDO:
+                return getString(R.string.mb_act_undo);
+            case MiniBar.REDO:
+                return getString(R.string.mb_act_redo);
+            case MiniBar.FIND:
+                return getString(R.string.mb_act_find);
+            case MiniBar.RUN:
+                return getString(R.string.mb_act_run);
+            case MiniBar.SAVE:
+                return getString(R.string.mb_act_save);
+            default:
+                return code;
+        }
+    }
+
+    // ---------- Chạy một nút ----------
+
+    private void runMiniItem(MiniBar.Item it) {
+        if (it.kind == MiniBar.ACTION) {
+            String a = it.value;
+            if (MiniBar.TAB.equals(a) || MiniBar.UNTAB.equals(a)) {
+                if (blockedByReadOnly()) return;
+                if (!editor.hasFocus()) editor.requestFocus();
+                tabKey(MiniBar.UNTAB.equals(a));
+            } else if (MiniBar.PASTE.equals(a)) {
+                if (!blockedByReadOnly()) pasteText();
+            } else if (MiniBar.COPY.equals(a)) {
+                copyText();
+            } else if (MiniBar.UNDO.equals(a)) {
+                undo();
+            } else if (MiniBar.REDO.equals(a)) {
+                redo();
+            } else if (MiniBar.FIND.equals(a)) {
+                showSearch(false);
+            } else if (MiniBar.RUN.equals(a)) {
+                runFile();
+            } else if (MiniBar.SAVE.equals(a)) {
+                save();
+            }
+        } else if (it.isSingleSymbol()) {
+            insertSymbolSmart(it.value);
+        } else if (it.kind == MiniBar.TEXT) {
+            insertSnippet(it.value);
+        }
+    }
+
+    /** Chèn đoạn code mẫu: $0 là nơi đặt con trỏ, các dòng sau được thụt bằng đúng dòng đang gõ. */
+    private void insertSnippet(String value) {
+        if (blockedByReadOnly()) return;
+        if (!editor.hasFocus()) editor.requestFocus();
+        int a = Math.max(0, Math.min(editor.getSelectionStart(), editor.getSelectionEnd()));
+        int b = Math.max(0, Math.max(editor.getSelectionStart(), editor.getSelectionEnd()));
+        Editable text = editor.getText();
+        int ls = a;
+        while (ls > 0 && text.charAt(ls - 1) != '\n') ls--;
+        int e = ls;
+        while (e < a && (text.charAt(e) == ' ' || text.charAt(e) == '\t')) e++;
+        MiniBar.Expansion x = MiniBar.expand(value, text.subSequence(ls, e).toString());
+        edit(a, b, x.text);
+        editor.setSelection(Math.min(editor.length(), a + x.caret));
+    }
+
+    // ---------- Thêm nút / khôi phục ----------
+
+    private void showMiniBarAddMenu() {
+        String[] items = {getString(R.string.mb_add_text), getString(R.string.mb_add_action),
+                getString(R.string.mb_add_sep), getString(R.string.mb_reset)};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.mb_add_title)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        if (which == 0) {
+                            showMiniBarEditor(-1, MiniBar.text(""));
+                        } else if (which == 1) {
+                            chooseMiniAction();
+                        } else if (which == 2) {
+                            miniItems.add(MiniBar.sep());
+                            saveMiniBar();
+                            scrollMiniBarToEnd();
+                        } else {
+                            confirmResetMiniBar();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void chooseMiniAction() {
+        final String[] codes = MiniBar.ACTIONS;
+        String[] names = new String[codes.length];
+        for (int i = 0; i < codes.length; i++) names[i] = miniActionName(codes[i]);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.mb_add_action)
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        miniItems.add(MiniBar.action(codes[which]));
+                        saveMiniBar();
+                        scrollMiniBarToEnd();
+                    }
+                })
+                .show();
+    }
+
+    private void scrollMiniBarToEnd() {
+        miniBarScroll.post(new Runnable() {
+            @Override
+            public void run() {
+                miniBarScroll.fullScroll(View.FOCUS_RIGHT);
+            }
+        });
+    }
+
+    private void confirmResetMiniBar() {
+        new AlertDialog.Builder(this)
+                .setMessage(R.string.mb_reset_confirm)
+                .setPositiveButton(android.R.string.ok, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int w) {
+                        File dir = new File(getFilesDir(), "minibar");
+                        File[] files = dir.listFiles();
+                        if (files != null) for (File f : files) f.delete();
+                        MiniBar.reset(Prefs.get(MainActivity.this));
+                        buildMiniBar();
+                        tintMiniBar(miniBarColor);
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    // ---------- Hộp thoại sửa nút ----------
+
+    private static String miniIconFile(MiniBar.Item it) {
+        return it != null && it.icon.startsWith(MiniBar.ICON_FILE) ? it.icon.substring(MiniBar.ICON_FILE.length()) : null;
+    }
+
+    /** Xóa tệp ảnh của bản nháp nếu nó là ảnh mới chọn mà chưa được lưu (khác với ảnh đang dùng của nút). */
+    private void discardDraftIcon(int index, MiniBar.Item draft) {
+        String mine = miniIconFile(draft);
+        if (mine == null) return;
+        String saved = index >= 0 && index < miniItems.size() ? miniIconFile(miniItems.get(index)) : null;
+        if (!mine.equals(saved)) new File(mine).delete();
+    }
+
+    private void showMiniBarEditor(final int index, final MiniBar.Item draft) {
+        miniEditIndex = index;
+        miniDraft = draft;
+        if (draft.kind == MiniBar.SEP) {
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.mb_edit_title)
+                    .setMessage(R.string.mb_sep_message)
+                    .setPositiveButton(R.string.mb_delete, new DialogInterface.OnClickListener() {
+                        @Override
+                        public void onClick(DialogInterface d, int w) {
+                            deleteMiniItem(index);
+                        }
+                    })
+                    .setNegativeButton(R.string.cancel, null)
+                    .show();
+            return;
+        }
+
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+
+        EditText valueField = null;
+        EditText labelField = null;
+        if (draft.kind == MiniBar.TEXT) {
+            valueField = new EditText(this);
+            valueField.setHint(R.string.mb_value_hint);
+            valueField.setText(draft.value);
+            valueField.setTypeface(Typeface.MONOSPACE);
+            valueField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                    | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            valueField.setGravity(Gravity.TOP | Gravity.START);
+            valueField.setMinLines(2);
+            valueField.setMaxLines(6);
+            box.addView(valueField);
+            labelField = new EditText(this);
+            labelField.setHint(R.string.mb_label_hint);
+            labelField.setText(draft.label);
+            labelField.setSingleLine(true);
+            box.addView(labelField);
+        } else {
+            TextView info = new TextView(this);
+            info.setText(getString(R.string.mb_action_label, miniActionName(draft.value)));
+            info.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            info.setPadding(0, dp(8), 0, dp(8));
+            box.addView(info);
+        }
+
+        final EditText fValue = valueField;
+        final EditText fLabel = labelField;
+        TextView iconInfo = new TextView(this);
+        iconInfo.setText(draft.icon.startsWith(MiniBar.ICON_FILE) ? R.string.mb_icon_custom : R.string.mb_icon_default);
+        iconInfo.setPadding(0, dp(14), 0, dp(4));
+        box.addView(iconInfo);
+        LinearLayout iconRow = new LinearLayout(this);
+        iconRow.setOrientation(LinearLayout.HORIZONTAL);
+        Button pick = new Button(this);
+        pick.setText(R.string.mb_pick_icon);
+        Button clear = new Button(this);
+        clear.setText(R.string.mb_clear_icon);
+        clear.setEnabled(draft.icon.startsWith(MiniBar.ICON_FILE));
+        iconRow.addView(pick, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        iconRow.addView(clear, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        box.addView(iconRow);
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(index < 0 ? R.string.mb_add_title : R.string.mb_edit_title)
+                .setView(sv)
+                .setPositiveButton(R.string.action_save, null)
+                .setNegativeButton(R.string.cancel, null);
+        if (index >= 0) {
+            b.setNeutralButton(R.string.mb_delete, new DialogInterface.OnClickListener() {
+                @Override
+                public void onClick(DialogInterface d, int w) {
+                    discardDraftIcon(index, draft);
+                    deleteMiniItem(index);
+                }
+            });
+        }
+        final AlertDialog dlg = b.create();
+        final boolean[] keep = {false}; // true: đã lưu hoặc đang mở trình chọn ảnh, đừng xóa ảnh nháp khi đóng
+        dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                if (!keep[0]) discardDraftIcon(index, draft);
+            }
+        });
+        dlg.show();
+
+        pick.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                captureMiniFields(draft, fValue, fLabel);
+                keep[0] = true;
+                dlg.dismiss();
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                try {
+                    startActivityForResult(i, REQ_MINI_ICON);
+                } catch (Exception e) {
+                    Toast.makeText(MainActivity.this, R.string.mb_icon_failed, Toast.LENGTH_SHORT).show();
+                    showMiniBarEditor(index, draft);
+                }
+            }
+        });
+        clear.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                captureMiniFields(draft, fValue, fLabel);
+                discardDraftIcon(index, draft);
+                draft.icon = "";
+                keep[0] = true;
+                dlg.dismiss();
+                showMiniBarEditor(index, draft);
+            }
+        });
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                captureMiniFields(draft, fValue, fLabel);
+                if (draft.kind == MiniBar.TEXT) {
+                    if (draft.value.isEmpty()) {
+                        Toast.makeText(MainActivity.this, R.string.mb_empty_value, Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    if (draft.value.length() > MiniBar.MAX_VALUE) draft.value = draft.value.substring(0, MiniBar.MAX_VALUE);
+                }
+                String oldFile = index >= 0 && index < miniItems.size() ? miniIconFile(miniItems.get(index)) : null;
+                if (oldFile != null && !oldFile.equals(miniIconFile(draft))) new File(oldFile).delete();
+                if (index >= 0 && index < miniItems.size()) miniItems.set(index, draft);
+                else miniItems.add(draft);
+                keep[0] = true;
+                dlg.dismiss();
+                saveMiniBar();
+                if (index < 0) scrollMiniBarToEnd();
+            }
+        });
+    }
+
+    private static void captureMiniFields(MiniBar.Item draft, EditText value, EditText label) {
+        if (value != null) draft.value = value.getText().toString();
+        if (label != null) draft.label = label.getText().toString().trim();
+    }
+
+    private void deleteMiniItem(int index) {
+        if (index < 0 || index >= miniItems.size()) return;
+        String f = miniIconFile(miniItems.get(index));
+        if (f != null) new File(f).delete();
+        miniItems.remove(index);
+        saveMiniBar();
+    }
+
+    /** Chép ảnh người dùng chọn vào bộ nhớ riêng của app (thu nhỏ còn tối đa 128px, PNG); trả về đường dẫn hoặc null. */
+    private String saveMiniIcon(Uri uri) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            InputStream in = getContentResolver().openInputStream(uri);
+            if (in == null) return null;
+            try {
+                BitmapFactory.decodeStream(in, null, o);
+            } finally {
+                in.close();
+            }
+            if (o.outWidth <= 0 || o.outHeight <= 0) return null;
+            int sample = 1;
+            while (Math.max(o.outWidth, o.outHeight) / (sample * 2) >= MINI_ICON_PX) sample *= 2;
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = sample;
+            Bitmap bm;
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) return null;
+            try {
+                bm = BitmapFactory.decodeStream(in, null, o);
+            } finally {
+                in.close();
+            }
+            if (bm == null) return null;
+            int max = Math.max(bm.getWidth(), bm.getHeight());
+            if (max > MINI_ICON_PX) {
+                float f = MINI_ICON_PX / (float) max;
+                bm = Bitmap.createScaledBitmap(bm, Math.max(1, Math.round(bm.getWidth() * f)),
+                        Math.max(1, Math.round(bm.getHeight() * f)), true);
+            }
+            File dir = new File(getFilesDir(), "minibar");
+            if (!dir.isDirectory() && !dir.mkdirs()) return null;
+            File out = new File(dir, "ic_" + System.currentTimeMillis() + ".png");
+            FileOutputStream fo = new FileOutputStream(out);
+            try {
+                bm.compress(Bitmap.CompressFormat.PNG, 100, fo);
+            } finally {
+                fo.close();
+            }
+            return out.getAbsolutePath();
+        } catch (Exception | OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    /** Kết quả chọn ảnh icon: gắn vào bản nháp rồi mở lại hộp thoại sửa nút. */
+    private void miniIconPicked(int resultCode, Intent data) {
+        MiniBar.Item d = miniDraft;
+        if (d == null) return;
+        if (resultCode == RESULT_OK && data != null && data.getData() != null) {
+            String path = saveMiniIcon(data.getData());
+            if (path != null) {
+                discardDraftIcon(miniEditIndex, d);
+                d.icon = MiniBar.ICON_FILE + path;
+            } else {
+                Toast.makeText(this, R.string.mb_icon_failed, Toast.LENGTH_SHORT).show();
+            }
+        }
+        showMiniBarEditor(miniEditIndex, d);
+    }
+
     /**
-     * Chèn ký hiệu từ Mini Bar. Tab: dùng dấu cách hoặc \t theo Cài đặt, và thụt cả khối nếu đang chọn nhiều dòng.
-     * Ngoặc/nháy: đang bôi đen thì bọc đoạn đó thay vì xóa; không bôi đen thì tự đóng cặp, ký tự đóng thì nhảy qua.
+     * Chèn một ký hiệu từ Mini Bar. Ngoặc/nháy: đang bôi đen thì bọc đoạn đó thay vì xóa; không bôi đen thì tự đóng cặp, ký tự đóng thì nhảy qua.
      */
     private void insertSymbolSmart(String sym) {
         if (blockedByReadOnly()) return;
         if (!editor.hasFocus()) editor.requestFocus();
-        if ("Tab".equals(sym)) {
-            tabKey(false);
-            return;
-        }
         char c = sym.charAt(0);
         int a = Math.max(0, Math.min(editor.getSelectionStart(), editor.getSelectionEnd()));
         int b = Math.max(0, Math.max(editor.getSelectionStart(), editor.getSelectionEnd()));

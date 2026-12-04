@@ -1,0 +1,235 @@
+package com.example.textedit;
+
+import android.content.SharedPreferences;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Cấu hình thanh Mini Bar: danh sách nút gồm ký hiệu / đoạn code mẫu (TEXT), hành động nhanh (ACTION) và vạch ngăn
+ * cụm (SEP). Lưu thành một chuỗi trong Cài đặt nên người dùng đổi chữ, gắn ảnh PNG, thêm hoặc xóa nút được.
+ * Lớp này không phụ thuộc giao diện nên kiểm thử được bằng Java thuần.
+ */
+final class MiniBar {
+
+    private MiniBar() { }
+
+    static final char TEXT = 't', ACTION = 'a', SEP = 's';
+
+    static final String TAB = "TAB", UNTAB = "UNTAB", PASTE = "PASTE", COPY = "COPY", UNDO = "UNDO", REDO = "REDO",
+            FIND = "FIND", RUN = "RUN", SAVE = "SAVE";
+
+    /** Các hành động có thể gán cho một nút. */
+    static final String[] ACTIONS = {TAB, UNTAB, PASTE, COPY, UNDO, REDO, FIND, RUN, SAVE};
+
+    static final String ICON_RES = "res:";
+    static final String ICON_FILE = "file:";
+
+    /** Nội dung chèn dài tối đa (ký tự), đủ cho một đoạn code mẫu. */
+    static final int MAX_VALUE = 2000;
+
+    static final class Item {
+        char kind = TEXT;
+        String label = "";   // chữ trên nút (rỗng = lấy từ nội dung)
+        String icon = "";    // "" = không; "res:<tên drawable>" = icon có sẵn; "file:<đường dẫn>" = ảnh người dùng chọn
+        String value = "";   // TEXT: nội dung chèn ($0 = vị trí con trỏ); ACTION: mã hành động
+
+        Item() { }
+
+        Item(char kind, String label, String icon, String value) {
+            this.kind = kind;
+            this.label = label == null ? "" : label;
+            this.icon = icon == null ? "" : icon;
+            this.value = value == null ? "" : value;
+        }
+
+        Item copy() {
+            return new Item(kind, label, icon, value);
+        }
+
+        boolean isSingleSymbol() {
+            return kind == TEXT && value.length() == 1;
+        }
+    }
+
+    static Item text(String value) {
+        return new Item(TEXT, "", "", value);
+    }
+
+    static Item action(String code) {
+        return new Item(ACTION, "", "", code);
+    }
+
+    static Item sep() {
+        return new Item(SEP, "", "", "");
+    }
+
+    /** Tên drawable mặc định của một hành động (không có thì rỗng). */
+    static String defaultIcon(String action) {
+        if (TAB.equals(action)) return "ic_indent";
+        if (UNTAB.equals(action)) return "ic_outdent";
+        if (PASTE.equals(action)) return "ic_paste";
+        if (COPY.equals(action)) return "ic_copy";
+        if (UNDO.equals(action)) return "ic_undo";
+        if (REDO.equals(action)) return "ic_redo";
+        if (FIND.equals(action)) return "ic_search";
+        if (RUN.equals(action)) return "ic_play";
+        if (SAVE.equals(action)) return "ic_save";
+        return "";
+    }
+
+    /**
+     * Icon thực sự dùng để vẽ nút: icon người dùng chọn, nếu không có thì icon mặc định của hành động;
+     * nút chữ thì trả về rỗng.
+     */
+    static String effectiveIcon(Item it) {
+        if (it.kind == SEP) return "";
+        if (!it.icon.isEmpty()) return it.icon;
+        if (it.kind == ACTION) {
+            String d = defaultIcon(it.value);
+            return d.isEmpty() ? "" : ICON_RES + d;
+        }
+        return "";
+    }
+
+    /** Chữ hiện trên nút khi không có icon: nhãn do người dùng đặt, nếu không có thì vài ký tự đầu của nội dung. */
+    static String displayLabel(Item it) {
+        if (!it.label.isEmpty()) return it.label;
+        String v = it.value.replace("\r", "").replace('\n', ' ').trim();
+        if (v.isEmpty()) return "?";
+        int cut = v.offsetByCodePoints(0, Math.min(4, v.codePointCount(0, v.length())));
+        return v.length() > cut ? v.substring(0, cut) + "…" : v;
+    }
+
+    /** Bố cục mặc định: cụm icon nhanh rồi 4 cụm ký hiệu (cụm dùng nhiều nhất nằm sát bên trái). */
+    static List<Item> defaults() {
+        ArrayList<Item> l = new ArrayList<>();
+        for (String a : new String[]{TAB, UNTAB, PASTE, RUN, FIND}) l.add(action(a));
+        String[][] clusters = {
+                {"(", ")", "{", "}", "[", "]"},
+                {"\"", "'", "=", ":", ";", ".", ","},
+                {"+", "-", "*", "/", "<", ">", "!", "&", "|"},
+                {"_", "\\", "?", "#", "$", "@", "%", "^", "~", "`"}};
+        for (String[] c : clusters) {
+            l.add(sep());
+            for (String s : c) l.add(text(s));
+        }
+        return l;
+    }
+
+    // ---------- Lưu / đọc ----------
+
+    private static String esc(String s) {
+        StringBuilder b = new StringBuilder(s.length() + 8);
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\') b.append("\\\\");
+            else if (c == '\n') b.append("\\n");
+            else if (c == '\t') b.append("\\t");
+            else if (c == '\r') b.append("\\r");
+            else b.append(c);
+        }
+        return b.toString();
+    }
+
+    private static String unesc(String s) {
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\\' && i + 1 < s.length()) {
+                char n = s.charAt(++i);
+                if (n == 'n') b.append('\n');
+                else if (n == 't') b.append('\t');
+                else if (n == 'r') b.append('\r');
+                else b.append(n);
+            } else {
+                b.append(c);
+            }
+        }
+        return b.toString();
+    }
+
+    /** Mỗi nút một dòng: kind TAB label TAB icon TAB value (tab, xuống dòng và dấu \ trong nội dung được thoát). */
+    static String encode(List<Item> items) {
+        StringBuilder sb = new StringBuilder();
+        for (Item it : items) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(it.kind).append('\t').append(esc(it.label)).append('\t').append(esc(it.icon)).append('\t')
+                    .append(esc(it.value));
+        }
+        return sb.toString();
+    }
+
+    /** Đọc lại chuỗi đã lưu; dòng hỏng bị bỏ qua. Trả về null nếu không có nút hợp lệ nào (dùng bố cục mặc định). */
+    static List<Item> decode(String s) {
+        if (s == null || s.isEmpty()) return null;
+        ArrayList<Item> out = new ArrayList<>();
+        for (String line : s.split("\n", -1)) {
+            String[] f = line.split("\t", -1);
+            if (f.length != 4 || f[0].length() != 1) continue;
+            char k = f[0].charAt(0);
+            if (k != TEXT && k != ACTION && k != SEP) continue;
+            Item it = new Item(k, unesc(f[1]), unesc(f[2]), unesc(f[3]));
+            if (it.value.length() > MAX_VALUE) continue;
+            if (k == ACTION && defaultIcon(it.value).isEmpty()) continue; // hành động không còn được hỗ trợ
+            if (k == TEXT && it.value.isEmpty()) continue;
+            out.add(it);
+        }
+        return out.isEmpty() ? null : out;
+    }
+
+    static List<Item> load(SharedPreferences p) {
+        List<Item> l = decode(p.getString(Prefs.MINIBAR, null));
+        return l != null ? l : defaults();
+    }
+
+    static void save(SharedPreferences p, List<Item> items) {
+        p.edit().putString(Prefs.MINIBAR, encode(items)).apply();
+    }
+
+    static void reset(SharedPreferences p) {
+        p.edit().remove(Prefs.MINIBAR).apply();
+    }
+
+    // ---------- Đoạn code mẫu ----------
+
+    /** Kết quả mở rộng một đoạn code mẫu: chuỗi cần chèn và vị trí con trỏ nằm trong chuỗi đó. */
+    static final class Expansion {
+        final String text;
+        final int caret;
+
+        Expansion(String text, int caret) {
+            this.text = text;
+            this.caret = caret;
+        }
+    }
+
+    /**
+     * $0 đánh dấu nơi đặt con trỏ (chỉ lấy lần đầu), $$ là dấu $ thật; mỗi dòng sau dòng đầu được thụt đúng bằng
+     * dòng đang gõ (indent) để đoạn mẫu nhiều dòng thẳng hàng với code xung quanh.
+     */
+    static Expansion expand(String value, String indent) {
+        StringBuilder out = new StringBuilder(value.length() + 16);
+        int caret = -1;
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (c == '$' && i + 1 < value.length()) {
+                char n = value.charAt(i + 1);
+                if (n == '0') {
+                    if (caret < 0) caret = out.length();
+                    i++;
+                    continue;
+                }
+                if (n == '$') {
+                    out.append('$');
+                    i++;
+                    continue;
+                }
+            }
+            if (c == '\r') continue;
+            out.append(c);
+            if (c == '\n') out.append(indent);
+        }
+        return new Expansion(out.toString(), caret < 0 ? out.length() : caret);
+    }
+}

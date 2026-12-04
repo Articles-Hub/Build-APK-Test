@@ -273,4 +273,31 @@
     <string name="set_drafts">Back up drafts to Workspace</string>
     <string name="dsc_drafts">Copy unsaved tabs to Documents/TextEditWorkspace/.drafts so they survive uninstalling the app or clearing its data (needs file access)</string>
     <string name="drafts_restored">Restored %1$d unsaved draft(s) from the Workspace.</string>
+    <string name="mb_add_title">Add a Mini Bar button</string>
+    <string name="mb_edit_title">Customize button</string>
+    <string name="mb_value_hint">Text to insert ($0 = caret position)</string>
+    <string name="mb_label_hint">Button label (optional)</string>
+    <string name="mb_pick_icon">Choose icon image…</string>
+    <string name="mb_clear_icon">Remove image</string>
+    <string name="mb_icon_custom">Custom image icon</string>
+    <string name="mb_icon_default">Default look (no image)</string>
+    <string name="mb_action_label">Action: %1$s</string>
+    <string name="mb_delete">Delete button</string>
+    <string name="mb_sep_message">Remove this divider from the Mini Bar?</string>
+    <string name="mb_add_text">Add symbol or code snippet</string>
+    <string name="mb_add_action">Add action button</string>
+    <string name="mb_add_sep">Add cluster divider</string>
+    <string name="mb_reset">Restore default Mini Bar</string>
+    <string name="mb_reset_confirm">Reset every Mini Bar button to the default layout? Custom buttons and their images will be removed.</string>
+    <string name="mb_icon_failed">Could not read this image</string>
+    <string name="mb_empty_value">Enter the text to insert</string>
+    <string name="mb_act_tab">Indent (Tab)</string>
+    <string name="mb_act_untab">Outdent (Shift+Tab)</string>
+    <string name="mb_act_paste">Paste</string>
+    <string name="mb_act_copy">Copy</string>
+    <string name="mb_act_undo">Undo</string>
+    <string name="mb_act_redo">Redo</string>
+    <string name="mb_act_find">Find</string>
+    <string name="mb_act_run">Run</string>
+    <string name="mb_act_save">Save</string>
 </resources>

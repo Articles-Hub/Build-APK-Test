@@ -61,6 +61,16 @@ public class LineNumberEditText extends EditText {
     private float downScrollY;
     private boolean swallowGesture; // chạm để dừng một cú trượt đang chạy: nuốt cả lượt chạm đó
 
+    // Khoá trục thông minh: vuốt gần thẳng đứng thì chỉ cuộn dọc (không lắc ngang), vuốt gần ngang thì chỉ cuộn
+    // ngang, vuốt chéo thì cuộn tự do cả hai chiều. Quyết định một lần khi ngón tay vượt ngưỡng chạm.
+    static final int LOCK_NONE = 0, LOCK_VERTICAL = 1, LOCK_HORIZONTAL = 2, LOCK_FREE = 3;
+    static final float AXIS_RATIO = 2.2f; // trục chính phải hơn trục kia 2,2 lần mới khoá (lệch dưới khoảng 24 độ)
+    private int axisLock = LOCK_NONE;
+    private boolean fingerDown;
+    private float lockDownX;
+    private float lockDownY;
+    private int touchSlop;
+
     private final LineIndex index = new LineIndex();
     private char[] buf = new char[0];
 
@@ -102,6 +112,7 @@ public class LineNumberEditText extends EditText {
         ViewConfiguration vc = ViewConfiguration.get(getContext());
         minFling = vc.getScaledMinimumFlingVelocity();
         maxFling = vc.getScaledMaximumFlingVelocity();
+        touchSlop = vc.getScaledTouchSlop();
         flinger = new OverScroller(getContext());
 
         // Bớt việc cho bộ dàn chữ và hệ thống mỗi khi gõ: không tách từ "chất lượng cao", không nối từ,
@@ -306,13 +317,56 @@ public class LineNumberEditText extends EditText {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (flinger != null && handleFling(e)) return true;
-        return handleTouch(e);
+        boolean handled = flinger != null && handleFling(e) || handleTouch(e);
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+            // finishFling (trong handleTouch) đã đọc axisLock xong nên mới được xoá ở đây.
+            fingerDown = false;
+            axisLock = LOCK_NONE;
+        }
+        return handled;
+    }
+
+    /**
+     * Quyết định trục khoá từ chuyển động đầu tiên vượt ngưỡng chạm. Sau khi giữ lâu (đã vào chế độ chọn chữ)
+     * thì không khoá để kéo vùng chọn tự cuộn được mọi hướng.
+     */
+    private void decideAxisLock(MotionEvent e) {
+        float dx = Math.abs(e.getX() - lockDownX);
+        float dy = Math.abs(e.getY() - lockDownY);
+        if (Math.max(dx, dy) < touchSlop) return;
+        if (e.getEventTime() - e.getDownTime() >= ViewConfiguration.getLongPressTimeout()) axisLock = LOCK_FREE;
+        else axisLock = axisFor(dx, dy);
+    }
+
+    /** Trục khoá theo độ dịch tuyệt đối của ngón tay (adx, ady); hàm thuần để dễ kiểm thử. */
+    static int axisFor(float adx, float ady) {
+        if (ady > adx * AXIS_RATIO) return LOCK_VERTICAL;
+        if (adx > ady * AXIS_RATIO) return LOCK_HORIZONTAL;
+        return LOCK_FREE;
+    }
+
+    /** Chỉ lọc khi ngón tay đang kéo nội dung; cuộn bằng mã (gõ chữ, thanh cuộn nhanh, quán tính) đi qua nguyên vẹn. */
+    @Override
+    public void scrollTo(int x, int y) {
+        if (fingerDown && !draggingThumb) {
+            if (axisLock == LOCK_VERTICAL) x = getScrollX();
+            else if (axisLock == LOCK_HORIZONTAL) y = getScrollY();
+        }
+        super.scrollTo(x, y);
     }
 
     /** Trả về true nếu lượt chạm đã được xử lý hoàn toàn ở đây (chỉ khi đang nuốt lượt chạm dừng trượt). */
     private boolean handleFling(MotionEvent e) {
         int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            fingerDown = true;
+            axisLock = LOCK_NONE;
+            lockDownX = e.getX();
+            lockDownY = e.getY();
+        } else if (action == MotionEvent.ACTION_MOVE && axisLock == LOCK_NONE && !draggingThumb) {
+            decideAxisLock(e);
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             swallowGesture = false;
             if (!flinger.isFinished()) {
@@ -341,9 +395,14 @@ public class LineNumberEditText extends EditText {
             int vy = (int) velocity.getYVelocity();
             if (Math.abs(vy) < minFling) vy = 0;
             if (Math.abs(vx) < minFling) vx = 0;
-            // Chỉ trượt theo hướng chính để ngón tay hơi lệch không làm chữ trôi ngang.
-            if (Math.abs(vy) >= Math.abs(vx)) vx = 0;
-            else vy = 0;
+            // Đã khoá dọc/ngang lúc kéo thì quán tính cũng chỉ chạy theo trục đó; vuốt chéo chủ động (LOCK_FREE)
+            // thì trượt cả hai chiều; chưa quyết được thì chọn hướng chính để ngón tay hơi lệch không làm chữ trôi.
+            if (axisLock == LOCK_VERTICAL) vx = 0;
+            else if (axisLock == LOCK_HORIZONTAL) vy = 0;
+            else if (axisLock != LOCK_FREE) {
+                if (Math.abs(vy) >= Math.abs(vx)) vx = 0;
+                else vy = 0;
+            }
             if (vx != 0 || vy != 0) {
                 flinger.fling(getScrollX(), getScrollY(), -vx, -vy, 0, 1 << 22, 0, Math.max(0, maxScroll()));
                 postInvalidateOnAnimation();
