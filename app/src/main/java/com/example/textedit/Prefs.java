@@ -72,8 +72,12 @@ final class Prefs {
 
     /** Bọc context để dùng ngôn ngữ đã chọn trong app. */
     static Context wrap(Context base) {
-        String tag = get(base).getString(LANG, "");
-        if (tag == null || tag.isEmpty()) return base;
+        String saved = get(base).getString(LANG, "");
+        String tag = UiLangs.normalize(saved);
+        // Mã không còn được hỗ trợ (ví dụ "kru" từ danh sách ngôn ngữ cũ) bị đưa về "theo hệ thống" để giao diện
+        // không còn "kẹt" ở tiếng Anh vì thiếu bản dịch.
+        if (!tag.equals(saved == null ? "" : saved)) get(base).edit().putString(LANG, tag).apply();
+        if (tag.isEmpty()) return base;
         Locale locale = new Locale(tag);
         Locale.setDefault(locale);
         Configuration cfg = new Configuration(base.getResources().getConfiguration());
@@ -107,6 +111,6 @@ final class Prefs {
     /** Khi khóa này thay đổi, Activity cần tạo lại để áp dụng ngôn ngữ hoặc giao diện mới. */
     static String configKey(Context c) {
         SharedPreferences p = get(c);
-        return p.getString(LANG, "") + "|" + isDark(c) + "|" + isBlack(c);
+        return UiLangs.normalize(p.getString(LANG, "")) + "|" + isDark(c) + "|" + isBlack(c);
     }
 }

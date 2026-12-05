@@ -757,31 +757,32 @@ public class SettingsActivity extends Activity {
     // ---------- Ngôn ngữ ----------
 
     private String langName() {
-        String tag = p.getString(Prefs.LANG, "");
-        if (tag.isEmpty()) return getString(R.string.lang_system);
-        Locale l = new Locale(tag);
-        return l.getDisplayName(l) + " (" + tag + ")";
+        String tag = UiLangs.normalize(p.getString(Prefs.LANG, ""));
+        return tag.isEmpty() ? getString(R.string.lang_system) : UiLangs.nativeName(tag);
     }
 
+    /** Chỉ liệt kê ngôn ngữ đã có bản dịch thật: chọn ngôn ngữ chưa dịch sẽ chỉ rơi về tiếng Anh. */
     private void pickLanguage() {
-        final List<String[]> items = new ArrayList<>();
-        for (String code : Locale.getISOLanguages()) {
-            Locale l = new Locale(code);
-            String name = l.getDisplayName(l);
-            if (name == null || name.isEmpty() || name.equals(code)) continue;
-            items.add(new String[]{code, name + " (" + code + ")"});
+        final String[] codes = new String[UiLangs.ALL.length + 1];
+        String[] labels = new String[codes.length];
+        codes[0] = "";
+        labels[0] = getString(R.string.lang_system);
+        for (int i = 0; i < UiLangs.ALL.length; i++) {
+            codes[i + 1] = UiLangs.ALL[i][0];
+            labels[i + 1] = UiLangs.ALL[i][1];
         }
-        Collections.sort(items, (a, b) -> a[1].compareToIgnoreCase(b[1]));
-        items.add(0, new String[]{"", getString(R.string.lang_system)});
-
-        String[] labels = new String[items.size()];
-        for (int i = 0; i < labels.length; i++) labels[i] = items.get(i)[1];
+        String cur = UiLangs.normalize(p.getString(Prefs.LANG, ""));
+        int checked = 0;
+        for (int i = 0; i < codes.length; i++) if (codes[i].equals(cur)) checked = i;
         new AlertDialog.Builder(this)
                 .setTitle(R.string.set_language)
-                .setItems(labels, (d, which) -> {
-                    p.edit().putString(Prefs.LANG, items.get(which)[0]).apply();
+                .setSingleChoiceItems(labels, checked, (d, which) -> {
+                    d.dismiss();
+                    if (codes[which].equals(cur)) return;
+                    p.edit().putString(Prefs.LANG, codes[which]).apply();
                     recreate();
                 })
+                .setNegativeButton(R.string.cancel, null)
                 .show();
     }
 
