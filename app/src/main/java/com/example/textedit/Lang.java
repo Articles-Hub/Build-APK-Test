@@ -26,6 +26,7 @@ final class Lang {
     boolean dashIdent;                // tên có dấu '-' (lisp, css)
     boolean xml;                      // HTML dạng XML (không nhúng script/style)
     boolean adoc;                     // AsciiDoc
+    String defaultExt = "";           // đuôi tệp đầu tiên đăng ký cho ngôn ngữ này (gợi ý tên khi lưu tệp mới)
 
     Lang(String name, int kind) {
         this.name = name;

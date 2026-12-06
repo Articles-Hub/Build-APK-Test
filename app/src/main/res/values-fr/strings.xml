@@ -256,13 +256,14 @@
     <string name="upd_need_perm">Autorisez cette appli à installer des applis dans les paramètres du système, puis touchez de nouveau Mettre à jour.</string>
     <string name="upd_open_settings">Ouvrir les paramètres</string>
     <string name="upd_no_apk">Cette version ne contient aucun fichier APK.</string>
-    <string name="large_file_mode">Fichier volumineux (150 Ko ou plus) : le retour à la ligne et les suggestions du clavier sont désactivés pour garder une saisie fluide.</string>
     <string name="tbs_open">Ouvrir</string>
     <string name="tbs_paste">Coller</string>
     <string name="tbs_copy">Copier</string>
     <string name="tbs_undo">Annuler</string>
     <string name="tbs_redo">Rétablir</string>
     <string name="tbs_search">Chercher</string>
+    <string name="tbs_left">Gauche</string>
+    <string name="tbs_right">Droite</string>
     <string name="tbs_save">Enreg.</string>
     <string name="tbs_run">Lancer</string>
     <string name="fb_tab_workspace">Espace de travail</string>

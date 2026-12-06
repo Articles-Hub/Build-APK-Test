@@ -389,6 +389,12 @@ public class MainActivity extends Activity {
             r.setEnabled(d.undo.canRedo());
             if (r.getIcon() != null) r.getIcon().mutate().setAlpha(d.undo.canRedo() ? 255 : 90);
         }
+        MenuItem pen = menu.findItem(R.id.action_edit_lock);
+        if (pen != null) {
+            // Bút chì = đang soạn thảo; ổ khóa vàng = chỉ đọc. Chạm để chuyển tức thì giữa hai chế độ.
+            pen.setIcon(d.readOnly ? R.drawable.ic_lock : R.drawable.ic_edit);
+            if (d.readOnly && pen.getIcon() != null) pen.getIcon().mutate().setTint(0xFFFFB300);
+        }
         return super.onPrepareOptionsMenu(menu);
     }
 
@@ -404,6 +410,8 @@ public class MainActivity extends Activity {
             redo();
         } else if (id == R.id.action_open) {
             showFileMenu();
+        } else if (id == R.id.action_edit_lock) {
+            toggleReadOnly();
         } else if (id == R.id.action_more) {
             showMoreMenu();
         } else {
@@ -1054,7 +1062,8 @@ public class MainActivity extends Activity {
 
     private void updateTitle() {
         Doc d = cur();
-        setTitle((d.dirty() ? "* " : "") + (d.readOnly ? "🔒 " : "") + d.title(getString(R.string.untitled)));
+        // Trạng thái chỉ đọc đã có ổ khóa vàng trên thanh trên, không chiếm chỗ của tên file nữa.
+        setTitle((d.dirty() ? "* " : "") + d.title(getString(R.string.untitled)));
     }
 
     private void updateStatus() {
@@ -1511,7 +1520,8 @@ public class MainActivity extends Activity {
     private static final int LARGE_FILE_CHARS = 150 * 1024;
 
     /**
-     * Tệp lớn: tắt tự xuống dòng, tắt gợi ý bàn phím, không dùng lớp phần cứng. Gọi trước khi đổ chữ vào ô soạn thảo.
+     * Tệp lớn: tắt gợi ý bàn phím, không dùng lớp phần cứng; làm lặng lẽ, không hiện thông báo và không đổi cài đặt
+     * tự xuống dòng của người dùng. Gọi trước khi đổ chữ vào ô soạn thảo.
      * Cố ý KHÔNG dùng kiểu nhập "mật khẩu hiển thị" để tắt dò chính tả vì nó làm hỏng gõ tiếng Việt (Telex/VNI).
      */
     private void configureForLargeFile(int length) {
@@ -1519,7 +1529,6 @@ public class MainActivity extends Activity {
         if (large == editor.isLargeFileMode()) return;
         editor.setLargeFileMode(large);
         applyKeyboardMode(prefSuggest);
-        if (large) Toast.makeText(this, R.string.large_file_mode, Toast.LENGTH_LONG).show();
     }
 
     /**
@@ -1587,8 +1596,9 @@ public class MainActivity extends Activity {
     // =====================================================================
 
     /**
-     * Hàng nút nhanh: 8 nút, mỗi nút một icon vector ở trên và nhãn ngắn ở dưới, chia đều chiều ngang
-     * nên chữ "Chạy" không bao giờ bị cắt. Máy quá hẹp thì hàng tự cuộn ngang thay vì cắt chữ.
+     * Hàng nút nhanh giống QuickEdit gốc: 11 nút (Mở, Dán, Chép, Lùi, Tiến, Tìm, ← Trái, Lưu, → Phải, Chạy, ✕ Đóng),
+     * mỗi nút một icon vector ở trên và nhãn ngắn ở dưới. Hàng lướt ngang tự do (FlowScrollView); màn hình rộng thì
+     * các nút chia đều chiều ngang, chữ không bao giờ bị cắt.
      */
     private void buildToolbar() {
         LinearLayout row = (LinearLayout) findViewById(R.id.toolbar_row);
@@ -1599,8 +1609,36 @@ public class MainActivity extends Activity {
         tbButton(row, R.drawable.ic_undo, R.string.tbs_undo, false, new Runnable() { public void run() { undo(); } });
         tbButton(row, R.drawable.ic_redo, R.string.tbs_redo, false, new Runnable() { public void run() { redo(); } });
         tbButton(row, R.drawable.ic_search, R.string.tbs_search, false, new Runnable() { public void run() { showSearch(false); } });
+        tbButton(row, R.drawable.ic_arrow_left, R.string.tbs_left, false, new Runnable() { public void run() { moveCursor(-1); } });
         tbButton(row, R.drawable.ic_save, R.string.tbs_save, false, new Runnable() { public void run() { save(); } });
+        tbButton(row, R.drawable.ic_arrow_right, R.string.tbs_right, false, new Runnable() { public void run() { moveCursor(1); } });
         tbButton(row, R.drawable.ic_play, R.string.tbs_run, true, new Runnable() { public void run() { runFile(); } });
+        tbButton(row, R.drawable.ic_close, R.string.close, false, new Runnable() { public void run() { closeCurrentTab(); } });
+    }
+
+    /** Nút ← / →: dịch con trỏ một ký tự; đang bôi đen thì thu vùng chọn về đầu/cuối như phím mũi tên. */
+    private void moveCursor(int delta) {
+        if (!editor.hasFocus()) editor.requestFocus();
+        Editable t = editor.getText();
+        int a = Math.min(editor.getSelectionStart(), editor.getSelectionEnd());
+        int b = Math.max(editor.getSelectionStart(), editor.getSelectionEnd());
+        int pos;
+        if (a != b) {
+            pos = delta < 0 ? a : b;
+        } else {
+            pos = a + delta;
+            // Không để con trỏ nằm giữa hai nửa của một cặp thay thế (emoji): nhảy qua cả cặp.
+            boolean mid = pos > 0 && pos < t.length() && Character.isHighSurrogate(t.charAt(pos - 1))
+                    && Character.isLowSurrogate(t.charAt(pos));
+            if (mid) pos += delta < 0 ? -1 : 1;
+        }
+        editor.setSelection(Math.max(0, Math.min(t.length(), pos)));
+    }
+
+    /** Nút ✕: đóng thẻ đang mở (hỏi lưu nếu có thay đổi chưa lưu, như bấm ✕ trên thẻ). */
+    private void closeCurrentTab() {
+        if (sDocs.isEmpty()) return;
+        closeTab(sCur);
     }
 
     private void tbButton(LinearLayout row, int iconRes, int labelRes, boolean accent, final Runnable action) {
@@ -2266,32 +2304,37 @@ public class MainActivity extends Activity {
         });
     }
 
+    /**
+     * Lưu thành: mở thẳng hộp thoại duyệt thư mục có hai ô Tên + Đuôi tệp (như QuickEdit gốc), không còn bảng chọn 4
+     * dòng. Máy chủ, Git, Drive/Dropbox/OneDrive và file hệ thống vẫn dùng được qua tab "Đám mây / Git" trong hộp thoại.
+     */
     private void saveAs() {
-        String[] items = {getString(R.string.save_where_device), getString(R.string.save_where_system),
-                getString(R.string.save_where_remote), getString(R.string.save_where_root)};
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.action_save_as)
-                .setItems(items, new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface d, int which) {
-                        if (which == 0) saveAsLocal();
-                        else if (which == 1) saveAsDevice();
-                        else if (which == 2) saveAsRemote();
-                        else saveAsRoot();
-                    }
-                })
-                .show();
+        saveAsLocal();
     }
 
+    /** Đuôi tệp gợi ý theo ngôn ngữ của tài liệu (Lua → lua, Python → py…); không rõ thì txt. */
+    private String defaultExt(Doc d) {
+        Lang l = d.lang();
+        return l != null && !l.defaultExt.isEmpty() ? l.defaultExt : "txt";
+    }
+
+    /** Tên không dấu cho máy chủ, trình chọn hệ thống và đường dẫn root. */
     private String suggestedName() {
         Doc d = cur();
         String n = d.fileName();
-        return n.isEmpty() ? "untitled.txt" : n;
+        return n.isEmpty() ? "untitled." + defaultExt(d) : n;
     }
 
-    /** Lưu thành bằng trình duyệt file riêng (có ô nhập tên file và nút tạo thư mục). */
+    /** Tên gợi ý trong hộp thoại Lưu: tên file hiện tại, hoặc "Chưa đặt tên.<đuôi theo ngôn ngữ>" cho thẻ mới. */
+    private String suggestedLocalName() {
+        Doc d = cur();
+        String n = d.fileName();
+        return n.isEmpty() ? getString(R.string.untitled) + "." + defaultExt(d) : n;
+    }
+
+    /** Lưu thành bằng trình duyệt file riêng (hai ô Tên + Đuôi, nút Ngôi nhà, hàng ".." và danh sách thư mục). */
     private void saveAsLocal() {
-        final String name = suggestedName();
+        final String name = suggestedLocalName();
         final boolean untitled = cur().backend == null;
         withStorageAccess(new Runnable() {
             @Override
@@ -2321,14 +2364,20 @@ public class MainActivity extends Activity {
 
     /** Tab "Đám mây / Git" khi lưu: máy chủ và Git đi qua màn hình kết nối, còn Drive/Dropbox/OneDrive qua bộ chọn hệ thống. */
     private void showSaveCloudMenu() {
-        String[] items = {getString(R.string.save_where_remote), getString(R.string.save_where_system)};
+        // File hệ thống (root) chỉ hiện khi người dùng đã bật root trong Cài đặt.
+        final boolean root = Prefs.get(this).getBoolean(Prefs.ROOT, false);
+        String[] items = root
+                ? new String[]{getString(R.string.save_where_remote), getString(R.string.save_where_system),
+                        getString(R.string.save_where_root)}
+                : new String[]{getString(R.string.save_where_remote), getString(R.string.save_where_system)};
         new AlertDialog.Builder(this)
                 .setTitle(R.string.fb_tab_cloud)
                 .setItems(items, new android.content.DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(android.content.DialogInterface d, int which) {
                         if (which == 0) saveAsRemote();
-                        else saveAsDevice();
+                        else if (which == 1) saveAsDevice();
+                        else saveAsRoot();
                     }
                 })
                 .show();
@@ -3410,6 +3459,14 @@ public class MainActivity extends Activity {
                 return getString(R.string.mb_act_run);
             case MiniBar.SAVE:
                 return getString(R.string.mb_act_save);
+            case MiniBar.OPEN:
+                return getString(R.string.tbs_open);
+            case MiniBar.LEFT:
+                return getString(R.string.tbs_left);
+            case MiniBar.RIGHT:
+                return getString(R.string.tbs_right);
+            case MiniBar.CLOSE:
+                return getString(R.string.close);
             default:
                 return code;
         }
@@ -3438,6 +3495,14 @@ public class MainActivity extends Activity {
                 runFile();
             } else if (MiniBar.SAVE.equals(a)) {
                 save();
+            } else if (MiniBar.OPEN.equals(a)) {
+                pickFile();
+            } else if (MiniBar.LEFT.equals(a)) {
+                moveCursor(-1);
+            } else if (MiniBar.RIGHT.equals(a)) {
+                moveCursor(1);
+            } else if (MiniBar.CLOSE.equals(a)) {
+                closeCurrentTab();
             }
         } else if (it.isSingleSymbol()) {
             insertSymbolSmart(it.value);

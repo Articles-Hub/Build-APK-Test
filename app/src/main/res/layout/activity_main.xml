@@ -11,7 +11,7 @@
         android:orientation="vertical">
 
     <!-- Thanh thẻ cao 38dp; mỗi thẻ có vạch chỉ báo xanh ngọc 3dp ở đáy khi đang mở -->
-    <HorizontalScrollView
+    <com.example.textedit.FlowScrollView
         android:id="@+id/tab_scroll"
         android:layout_width="match_parent"
         android:layout_height="38dp"
@@ -23,7 +23,7 @@
             android:layout_width="wrap_content"
             android:layout_height="match_parent"
             android:orientation="horizontal" />
-    </HorizontalScrollView>
+    </com.example.textedit.FlowScrollView>
 
     <LinearLayout
         android:id="@+id/search_panel"
@@ -238,7 +238,7 @@
     </LinearLayout>
 
     <!-- Hàng nút nhanh: icon + nhãn ngắn, chia đều chiều ngang (fillViewport để trọng số có tác dụng) -->
-    <HorizontalScrollView
+    <com.example.textedit.FlowScrollView
         android:id="@+id/toolbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -251,10 +251,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal" />
-    </HorizontalScrollView>
+    </com.example.textedit.FlowScrollView>
 
     <!-- Mini Bar: Tab + 32 ký hiệu lập trình chia 4 cụm, luôn nổi ngay trên bàn phím ảo -->
-    <HorizontalScrollView
+    <com.example.textedit.FlowScrollView
         android:id="@+id/mini_bar_scroll"
         android:layout_width="match_parent"
         android:layout_height="40dp"
@@ -268,7 +268,7 @@
             android:layout_height="match_parent"
             android:gravity="center_vertical"
             android:orientation="horizontal" />
-    </HorizontalScrollView>
+    </com.example.textedit.FlowScrollView>
     </LinearLayout>
 
     <ScrollView

@@ -256,13 +256,14 @@
     <string name="upd_need_perm">시스템 설정에서 이 앱의 앱 설치를 허용한 다음 업데이트를 다시 탭하세요.</string>
     <string name="upd_open_settings">설정 열기</string>
     <string name="upd_no_apk">이 릴리스에는 APK 파일이 없습니다.</string>
-    <string name="large_file_mode">큰 파일(150 KB 이상): 입력이 부드럽게 유지되도록 줄 바꿈과 키보드 추천을 껐습니다.</string>
     <string name="tbs_open">열기</string>
     <string name="tbs_paste">붙여넣기</string>
     <string name="tbs_copy">복사</string>
     <string name="tbs_undo">되돌리기</string>
     <string name="tbs_redo">다시</string>
     <string name="tbs_search">찾기</string>
+    <string name="tbs_left">왼쪽</string>
+    <string name="tbs_right">오른쪽</string>
     <string name="tbs_save">저장</string>
     <string name="tbs_run">실행</string>
     <string name="fb_tab_workspace">워크스페이스</string>

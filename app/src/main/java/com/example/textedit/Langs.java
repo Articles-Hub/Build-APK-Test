@@ -269,9 +269,29 @@ final class Langs {
         file("Python", "SConstruct");
         file("Python", "SConscript");
         file("Python", "requirements.txt");
+        fixDefaultExts();
     }
 
     private Langs() { }
+
+    /**
+     * Đuôi gợi ý khi lưu tệp mới phải tra ngược ra đúng ngôn ngữ đó. Hai ngôn ngữ dùng chung một đuôi (vd "pp" của
+     * Pascal và Puppet) thì ngôn ngữ đăng ký sau thắng; ngôn ngữ thua lấy đuôi ngắn nhất còn thuộc về nó.
+     */
+    private static void fixDefaultExts() {
+        for (Lang l : ALL) {
+            if (l.defaultExt.isEmpty() || BY_EXT.get(l.defaultExt) == l) continue;
+            String best = "";
+            for (java.util.Map.Entry<String, Lang> e : BY_EXT.entrySet()) {
+                if (e.getValue() != l) continue;
+                String k = e.getKey();
+                if (best.isEmpty() || k.length() < best.length() || (k.length() == best.length() && k.compareTo(best) < 0)) {
+                    best = k;
+                }
+            }
+            l.defaultExt = best;
+        }
+    }
 
     // ---------- đăng ký ----------
 
@@ -279,7 +299,10 @@ final class Langs {
         ALL.add(l);
         BY_NAME.put(l.name.toLowerCase(Locale.ROOT), l);
         for (String e : exts.split("\\s+")) {
-            if (!e.isEmpty()) BY_EXT.put(e.toLowerCase(Locale.ROOT), l);
+            if (e.isEmpty()) continue;
+            String ext = e.toLowerCase(Locale.ROOT);
+            BY_EXT.put(ext, l);
+            if (l.defaultExt.isEmpty()) l.defaultExt = ext;
         }
         return l;
     }

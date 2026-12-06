@@ -17,6 +17,11 @@
         android:showAsAction="always"
         android:title="@string/tb_redo" />
     <item
+        android:id="@+id/action_edit_lock"
+        android:icon="@drawable/ic_edit"
+        android:showAsAction="always"
+        android:title="@string/action_readonly" />
+    <item
         android:id="@+id/action_more"
         android:icon="@drawable/ic_more"
         android:showAsAction="always"

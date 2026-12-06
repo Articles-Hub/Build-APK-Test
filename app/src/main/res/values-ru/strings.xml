@@ -256,13 +256,14 @@
     <string name="upd_need_perm">Разрешите этому приложению устанавливать приложения в настройках системы и снова нажмите «Обновить».</string>
     <string name="upd_open_settings">Открыть настройки</string>
     <string name="upd_no_apk">В этом релизе нет файла APK.</string>
-    <string name="large_file_mode">Большой файл (150 КБ и больше): перенос строк и подсказки клавиатуры отключены, чтобы набор оставался плавным.</string>
     <string name="tbs_open">Открыть</string>
     <string name="tbs_paste">Вставить</string>
     <string name="tbs_copy">Копир.</string>
     <string name="tbs_undo">Отмена</string>
     <string name="tbs_redo">Повтор</string>
     <string name="tbs_search">Поиск</string>
+    <string name="tbs_left">Влево</string>
+    <string name="tbs_right">Вправо</string>
     <string name="tbs_save">Сохр.</string>
     <string name="tbs_run">Запуск</string>
     <string name="fb_tab_workspace">Рабочая папка</string>

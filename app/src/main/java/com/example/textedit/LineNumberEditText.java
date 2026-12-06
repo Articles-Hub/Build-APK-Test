@@ -164,28 +164,17 @@ public class LineNumberEditText extends EditText {
     private boolean largeFile;
 
     /**
-     * Tệp lớn: bắt buộc cuộn ngang (không tự xuống dòng, vì đo lại hàng chục nghìn dòng trên luồng giao diện sẽ đơ)
-     * và không dùng lớp đệm vẽ phần cứng (texture quá lớn so với giới hạn GPU).
-     * Gọi TRƯỚC khi đổ chữ vào ô soạn thảo.
+     * Tệp lớn: không dùng lớp đệm vẽ phần cứng (texture quá lớn so với giới hạn GPU). Cài đặt tự xuống dòng của người
+     * dùng được giữ nguyên, không tự ý đổi và cũng không hiện thông báo. Gọi TRƯỚC khi đổ chữ vào ô soạn thảo.
      */
     public void setLargeFileMode(boolean on) {
         if (largeFile == on) return;
         largeFile = on;
         setLayerType(LAYER_TYPE_NONE, null);
-        super.setHorizontallyScrolling(hScrollRequested || largeFile);
     }
 
     public boolean isLargeFileMode() {
         return largeFile;
-    }
-
-    /** Giá trị cuộn ngang do Cài đặt yêu cầu (chưa tính chế độ tệp lớn); thoát chế độ tệp lớn thì trả về đúng giá trị này. */
-    private boolean hScrollRequested;
-
-    @Override
-    public void setHorizontallyScrolling(boolean whether) {
-        hScrollRequested = whether;
-        super.setHorizontallyScrolling(whether || largeFile);
     }
 
     // Kích thước cột số dòng theo "tỷ lệ vàng":
@@ -284,6 +273,7 @@ public class LineNumberEditText extends EditText {
         super.onScrollChanged(l, t, oldl, oldt);
         if (listener != null) listener.onScroll();
         if (t != oldt) showThumb();
+        if (l != oldl) hThumbUntil = SystemClock.uptimeMillis() + 1400;
     }
 
     // ---------- thanh cuộn nhanh ----------
@@ -527,6 +517,41 @@ public class LineNumberEditText extends EditText {
         postInvalidateOnAnimation();
     }
 
+    // ---------- chỉ báo cuộn ngang ----------
+
+    private static final int HTHUMB_COLOR = 0xFF0099CC;
+    private long hThumbUntil;
+
+    /**
+     * Vạch xanh #0099CC dày 3dp sát đáy vùng code cho biết đang cuộn ngang tới đâu: luôn hiện khi nội dung đã cuộn sang
+     * phải, còn ở mép trái thì chỉ hiện chớp 1,4 giây sau lần cuộn gần nhất rồi mờ dần. Chế độ tự xuống dòng không có
+     * gì để cuộn ngang nên không vẽ.
+     */
+    private void drawHThumb(Canvas canvas) {
+        int maxX = clampX(Integer.MAX_VALUE);
+        if (maxX <= 0) return;
+        int sx = getScrollX();
+        float alpha = 1f;
+        if (sx <= 0) {
+            long left = hThumbUntil - SystemClock.uptimeMillis();
+            if (left <= 0) return;
+            alpha = Math.min(1f, left / 300f);
+            postInvalidateOnAnimation();
+        }
+        float trackLeft = (showNumbers ? gutterEnd() : 0) + 4 * density;
+        float trackRight = getWidth() - 12 * density;
+        float track = trackRight - trackLeft;
+        if (track <= 0) return;
+        float visible = getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight();
+        float thumbW = Math.min(track, Math.max(28 * density, track * visible / (visible + maxX)));
+        float x0 = trackLeft + (track - thumbW) * Math.min(1f, Math.max(0f, sx / (float) maxX));
+        float bottom = getScrollY() + getHeight() - 2 * density;
+        thumbRect.set(sx + x0, bottom - 3 * density, sx + x0 + thumbW, bottom);
+        bubblePaint.setStyle(Paint.Style.FILL);
+        bubblePaint.setColor(((int) (alpha * 230) << 24) | (HTHUMB_COLOR & 0x00FFFFFF));
+        canvas.drawRoundRect(thumbRect, 1.5f * density, 1.5f * density, bubblePaint);
+    }
+
     // ---------- hiện ký tự ẩn ----------
 
     private void drawWhitespace(Canvas canvas, Layout layout, CharSequence text, int first, int last) {
@@ -571,10 +596,28 @@ public class LineNumberEditText extends EditText {
         Layout pre = getLayout();
         if (highlightLine && pre != null && !draggingThumb) {
             int sel = getSelectionStart();
-            if (sel >= 0 && sel == getSelectionEnd() && sel <= pre.getText().length()) {
-                int line = pre.getLineForOffset(sel);
-                int top = pre.getLineTop(line) + getExtendedPaddingTop();
-                int bottom = pre.getLineBottom(line) + getExtendedPaddingTop();
+            CharSequence src = pre.getText();
+            if (sel >= 0 && sel == getSelectionEnd() && sel <= src.length()) {
+                // Khi tự xuống dòng, một dòng thật bị cắt thành nhiều hàng hiển thị: khung phải bao trọn cả dòng đó
+                // (đi lên/xuống theo ranh giới '\n', chỉ trong vùng nhìn thấy ±1 hàng nên dòng khổng lồ không tốn công).
+                int count = pre.getLineCount();
+                int row = pre.getLineForOffset(sel);
+                int visFirst = Math.max(0, pre.getLineForVertical(getScrollY()) - 1);
+                int visLast = Math.min(count - 1, pre.getLineForVertical(getScrollY() + getHeight()) + 1);
+                int r0 = row;
+                while (r0 > visFirst) {
+                    int s = pre.getLineStart(r0);
+                    if (s <= 0 || s > src.length() || src.charAt(s - 1) == '\n') break;
+                    r0--;
+                }
+                int r1 = row;
+                while (r1 < visLast) {
+                    int s = pre.getLineStart(r1 + 1);
+                    if (s <= 0 || s > src.length() || src.charAt(s - 1) == '\n') break;
+                    r1++;
+                }
+                int top = pre.getLineTop(r0) + getExtendedPaddingTop();
+                int bottom = pre.getLineBottom(r1) + getExtendedPaddingTop();
                 drawCurrentLine(canvas, top, bottom);
             }
         }
@@ -592,6 +635,7 @@ public class LineNumberEditText extends EditText {
         }
         if (showNumbers) drawGutter(canvas, layout);
         drawThumb(canvas);
+        drawHThumb(canvas);
     }
 
     /** Nền bo góc 6dp + vành viền 1,2dp + vạch nhấn 3,5dp sát cột số dòng; nằm dưới chữ nên không che code. */

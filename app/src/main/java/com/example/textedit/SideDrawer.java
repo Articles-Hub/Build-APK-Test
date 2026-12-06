@@ -4,15 +4,20 @@ import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Rect;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 
+import java.util.ArrayList;
+
 /**
- * Ngăn kéo bên trái tự viết (không dùng thư viện AndroidX): vuốt từ mép trái hoặc bấm ☰ để mở,
- * chạm vào vùng tối hoặc vuốt sang trái để đóng. Con thứ nhất là nội dung, phần tử có id drawer_panel là ngăn kéo.
+ * Ngăn kéo bên trái tự viết (không dùng thư viện AndroidX): vuốt từ mép trái (dải 40dp, trùng với cột số dòng) hoặc
+ * bấm ☰ để mở, chạm vào vùng tối hoặc vuốt sang trái để đóng. Con thứ nhất là nội dung, phần tử có id drawer_panel là
+ * ngăn kéo.
  */
 public class SideDrawer extends FrameLayout {
 
@@ -21,6 +26,7 @@ public class SideDrawer extends FrameLayout {
     private float progress; // 0 = đóng, 1 = mở
     private ValueAnimator anim;
 
+    private final float density;
     private final float edge;
     private final int slop;
     private float downX;
@@ -33,13 +39,15 @@ public class SideDrawer extends FrameLayout {
 
     public SideDrawer(Context c) {
         super(c);
-        edge = 22 * c.getResources().getDisplayMetrics().density;
+        density = c.getResources().getDisplayMetrics().density;
+        edge = 40 * density;
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
     }
 
     public SideDrawer(Context c, AttributeSet a) {
         super(c, a);
-        edge = 22 * c.getResources().getDisplayMetrics().density;
+        density = c.getResources().getDisplayMetrics().density;
+        edge = 40 * density;
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
     }
 
@@ -109,7 +117,23 @@ public class SideDrawer extends FrameLayout {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (changed) apply(progress);
+        if (changed) {
+            apply(progress);
+            updateGestureExclusion(b - t);
+        }
+    }
+
+    /**
+     * Android 10 trở lên dành mép trái cho cử chỉ "Quay lại" bằng vuốt; xin hệ thống nhường dải 40dp đó (tối đa 200dp
+     * chiều cao, đặt giữa màn hình) để vuốt mở ngăn kéo từ cột số dòng không bị biến thành thoát ứng dụng.
+     */
+    private void updateGestureExclusion(int height) {
+        if (Build.VERSION.SDK_INT < 29 || height <= 0) return;
+        int tall = Math.min(height, Math.round(200 * density));
+        int top = Math.max(0, (height - tall) / 2);
+        ArrayList<Rect> rects = new ArrayList<>(1);
+        rects.add(new Rect(0, top, Math.round(edge), top + tall));
+        setSystemGestureExclusionRects(rects);
     }
 
     @Override
@@ -130,7 +154,7 @@ public class SideDrawer extends FrameLayout {
             case MotionEvent.ACTION_MOVE:
                 float dx = e.getX() - downX;
                 float dy = e.getY() - downY;
-                if (edgeCandidate && dx > slop && Math.abs(dx) > Math.abs(dy) * 1.5f) {
+                if (edgeCandidate && dx > slop && Math.abs(dx) > Math.abs(dy) * 1.3f) {
                     dragging = true;
                     startProgress = 0f;
                     return true;

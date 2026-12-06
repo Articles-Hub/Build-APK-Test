@@ -256,13 +256,14 @@
     <string name="upd_need_perm">Permita que este app instale aplicativos nas configurações do sistema e toque em Atualizar novamente.</string>
     <string name="upd_open_settings">Abrir configurações</string>
     <string name="upd_no_apk">Esta versão não tem arquivo APK.</string>
-    <string name="large_file_mode">Arquivo grande (150 KB ou mais): a quebra de linha e as sugestões do teclado estão desativadas para manter a digitação fluida.</string>
     <string name="tbs_open">Abrir</string>
     <string name="tbs_paste">Colar</string>
     <string name="tbs_copy">Copiar</string>
     <string name="tbs_undo">Desfazer</string>
     <string name="tbs_redo">Refazer</string>
     <string name="tbs_search">Buscar</string>
+    <string name="tbs_left">Esq.</string>
+    <string name="tbs_right">Dir.</string>
     <string name="tbs_save">Salvar</string>
     <string name="tbs_run">Executar</string>
     <string name="fb_tab_workspace">Espaço de trabalho</string>

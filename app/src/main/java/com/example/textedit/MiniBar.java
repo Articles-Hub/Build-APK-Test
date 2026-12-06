@@ -17,10 +17,10 @@ final class MiniBar {
     static final char TEXT = 't', ACTION = 'a', SEP = 's';
 
     static final String TAB = "TAB", UNTAB = "UNTAB", PASTE = "PASTE", COPY = "COPY", UNDO = "UNDO", REDO = "REDO",
-            FIND = "FIND", RUN = "RUN", SAVE = "SAVE";
+            FIND = "FIND", RUN = "RUN", SAVE = "SAVE", OPEN = "OPEN", LEFT = "LEFT", RIGHT = "RIGHT", CLOSE = "CLOSE";
 
     /** Các hành động có thể gán cho một nút. */
-    static final String[] ACTIONS = {TAB, UNTAB, PASTE, COPY, UNDO, REDO, FIND, RUN, SAVE};
+    static final String[] ACTIONS = {TAB, UNTAB, PASTE, COPY, UNDO, REDO, FIND, RUN, SAVE, OPEN, LEFT, RIGHT, CLOSE};
 
     static final String ICON_RES = "res:";
     static final String ICON_FILE = "file:";
@@ -75,6 +75,10 @@ final class MiniBar {
         if (FIND.equals(action)) return "ic_search";
         if (RUN.equals(action)) return "ic_play";
         if (SAVE.equals(action)) return "ic_save";
+        if (OPEN.equals(action)) return "ic_folder";
+        if (LEFT.equals(action)) return "ic_arrow_left";
+        if (RIGHT.equals(action)) return "ic_arrow_right";
+        if (CLOSE.equals(action)) return "ic_close";
         return "";
     }
 
@@ -101,18 +105,26 @@ final class MiniBar {
         return v.length() > cut ? v.substring(0, cut) + "…" : v;
     }
 
-    /** Bố cục mặc định: cụm icon nhanh rồi 4 cụm ký hiệu (cụm dùng nhiều nhất nằm sát bên trái). */
+    /**
+     * Bố cục mặc định giống QuickEdit gốc: 11 nút hành động (Mở, Dán, Chép, Lùi, Tiến, Tìm, ← Trái, Lưu, → Phải, Chạy,
+     * ✕ Đóng), vạch ngăn, rồi Tab / Lùi Tab nối liền cụm ký hiệu đầu tiên và 3 cụm ký hiệu nữa.
+     */
     static List<Item> defaults() {
         ArrayList<Item> l = new ArrayList<>();
-        for (String a : new String[]{TAB, UNTAB, PASTE, RUN, FIND}) l.add(action(a));
+        for (String a : new String[]{OPEN, PASTE, COPY, UNDO, REDO, FIND, LEFT, SAVE, RIGHT, RUN, CLOSE}) {
+            l.add(action(a));
+        }
+        l.add(sep());
+        l.add(action(TAB));
+        l.add(action(UNTAB));
         String[][] clusters = {
                 {"(", ")", "{", "}", "[", "]"},
                 {"\"", "'", "=", ":", ";", ".", ","},
                 {"+", "-", "*", "/", "<", ">", "!", "&", "|"},
                 {"_", "\\", "?", "#", "$", "@", "%", "^", "~", "`"}};
-        for (String[] c : clusters) {
-            l.add(sep());
-            for (String s : c) l.add(text(s));
+        for (int i = 0; i < clusters.length; i++) {
+            if (i > 0) l.add(sep());
+            for (String s : clusters[i]) l.add(text(s));
         }
         return l;
     }

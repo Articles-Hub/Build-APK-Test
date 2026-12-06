@@ -256,13 +256,14 @@
     <string name="upd_need_perm">Erlaube dieser App in den Systemeinstellungen, Apps zu installieren, und tippe dann erneut auf Aktualisieren.</string>
     <string name="upd_open_settings">Einstellungen öffnen</string>
     <string name="upd_no_apk">Dieses Release enthält keine APK-Datei.</string>
-    <string name="large_file_mode">Große Datei (ab 150 KB): Zeilenumbruch und Tastaturvorschläge sind aus, damit das Tippen flüssig bleibt.</string>
     <string name="tbs_open">Öffnen</string>
     <string name="tbs_paste">Einfügen</string>
     <string name="tbs_copy">Kopieren</string>
     <string name="tbs_undo">Zurück</string>
     <string name="tbs_redo">Vor</string>
     <string name="tbs_search">Suchen</string>
+    <string name="tbs_left">Links</string>
+    <string name="tbs_right">Rechts</string>
     <string name="tbs_save">Speichern</string>
     <string name="tbs_run">Starten</string>
     <string name="fb_tab_workspace">Arbeitsbereich</string>

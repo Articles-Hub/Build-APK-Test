@@ -256,13 +256,14 @@
     <string name="upd_need_perm">Izinkan aplikasi ini memasang aplikasi di pengaturan sistem, lalu ketuk Perbarui lagi.</string>
     <string name="upd_open_settings">Buka pengaturan</string>
     <string name="upd_no_apk">Rilis ini tidak memiliki berkas APK.</string>
-    <string name="large_file_mode">Berkas besar (150 KB atau lebih): pembungkusan baris dan saran papan ketik dimatikan agar pengetikan tetap lancar.</string>
     <string name="tbs_open">Buka</string>
     <string name="tbs_paste">Tempel</string>
     <string name="tbs_copy">Salin</string>
     <string name="tbs_undo">Urungkan</string>
     <string name="tbs_redo">Ulangi</string>
     <string name="tbs_search">Cari</string>
+    <string name="tbs_left">Kiri</string>
+    <string name="tbs_right">Kanan</string>
     <string name="tbs_save">Simpan</string>
     <string name="tbs_run">Jalankan</string>
     <string name="fb_tab_workspace">Ruang kerja</string>

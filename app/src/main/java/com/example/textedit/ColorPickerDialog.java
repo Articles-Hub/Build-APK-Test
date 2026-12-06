@@ -3,6 +3,7 @@ package com.example.textedit;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -22,6 +23,10 @@ final class ColorPickerDialog {
     }
 
     private static final Pattern HEX = Pattern.compile("^#?([0-9a-fA-F]{6})$");
+
+    /** 8 màu nhanh: đỏ, cam, vàng, lục, lam nhạt, xanh dương, tím, trắng. */
+    private static final int[] QUICK_COLORS = {0xF44336, 0xFF9800, 0xFFEB3B, 0x4CAF50, 0x00BCD4, 0x2196F3, 0x9C27B0,
+            0xFFFFFF};
 
     private ColorPickerDialog() { }
 
@@ -102,6 +107,34 @@ final class ColorPickerDialog {
         });
 
         update.run();
+
+        // Hàng 8 ô màu nhanh nằm dưới ô Hex: chạm một ô là nhảy thẳng tới màu đó, vẫn tinh chỉnh tiếp bằng H/S/V được.
+        final float density = a.getResources().getDisplayMetrics().density;
+        LinearLayout swatches = new LinearLayout(a);
+        swatches.setOrientation(LinearLayout.HORIZONTAL);
+        for (final int rgb : QUICK_COLORS) {
+            View sw = new View(a);
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(0xFF000000 | rgb);
+            g.setCornerRadius(6 * density);
+            g.setStroke(Math.max(1, Math.round(density)), 0x55888888);
+            sw.setBackground(g);
+            sw.setContentDescription(String.format("#%06X", rgb));
+            sw.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    Color.colorToHSV(0xFF000000 | rgb, hsv);
+                    sh.setProgress((int) hsv[0]);
+                    ss.setProgress((int) (hsv[1] * 100));
+                    sv.setProgress((int) (hsv[2] * 100));
+                    update.run();
+                }
+            });
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, (int) (32 * density), 1f);
+            lp.setMargins((int) (2 * density), (int) (8 * density), (int) (2 * density), (int) (4 * density));
+            swatches.addView(sw, lp);
+        }
+        col.addView(swatches);
 
         new AlertDialog.Builder(a)
                 .setTitle(R.string.color_title)

@@ -256,13 +256,14 @@
     <string name="upd_need_perm">อนุญาตให้แอปนี้ติดตั้งแอปในการตั้งค่าระบบ แล้วแตะ อัปเดต อีกครั้ง</string>
     <string name="upd_open_settings">เปิดการตั้งค่า</string>
     <string name="upd_no_apk">รุ่นที่เผยแพร่นี้ไม่มีไฟล์ APK</string>
-    <string name="large_file_mode">ไฟล์ขนาดใหญ่ (150 KB ขึ้นไป): ปิดการตัดบรรทัดและคำแนะนำของคีย์บอร์ดเพื่อให้พิมพ์ได้ลื่นไหล</string>
     <string name="tbs_open">เปิด</string>
     <string name="tbs_paste">วาง</string>
     <string name="tbs_copy">คัดลอก</string>
     <string name="tbs_undo">เลิกทำ</string>
     <string name="tbs_redo">ทำซ้ำ</string>
     <string name="tbs_search">ค้นหา</string>
+    <string name="tbs_left">ซ้าย</string>
+    <string name="tbs_right">ขวา</string>
     <string name="tbs_save">บันทึก</string>
     <string name="tbs_run">เรียกใช้</string>
     <string name="fb_tab_workspace">เวิร์กสเปซ</string>

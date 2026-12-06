@@ -256,13 +256,14 @@
     <string name="upd_need_perm">Allow this app to install apps in system settings, then tap Update again.</string>
     <string name="upd_open_settings">Open settings</string>
     <string name="upd_no_apk">This release has no APK file.</string>
-    <string name="large_file_mode">Large file (150 KB or more): wrapping and keyboard suggestions are off to keep typing smooth.</string>
     <string name="tbs_open">Open</string>
     <string name="tbs_paste">Paste</string>
     <string name="tbs_copy">Copy</string>
     <string name="tbs_undo">Undo</string>
     <string name="tbs_redo">Redo</string>
     <string name="tbs_search">Find</string>
+    <string name="tbs_left">Left</string>
+    <string name="tbs_right">Right</string>
     <string name="tbs_save">Save</string>
     <string name="tbs_run">Run</string>
     <string name="fb_tab_workspace">Workspace</string>

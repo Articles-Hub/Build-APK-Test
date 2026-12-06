@@ -256,13 +256,14 @@
     <string name="upd_need_perm">システム設定でこのアプリにアプリのインストールを許可してから、もう一度「更新」をタップしてください。</string>
     <string name="upd_open_settings">設定を開く</string>
     <string name="upd_no_apk">このリリースには APK ファイルがありません。</string>
-    <string name="large_file_mode">大きなファイル（150 KB 以上）: 入力を滑らかに保つため、折り返しとキーボードの候補をオフにしました。</string>
     <string name="tbs_open">開く</string>
     <string name="tbs_paste">貼付</string>
     <string name="tbs_copy">コピー</string>
     <string name="tbs_undo">戻す</string>
     <string name="tbs_redo">進む</string>
     <string name="tbs_search">検索</string>
+    <string name="tbs_left">左</string>
+    <string name="tbs_right">右</string>
     <string name="tbs_save">保存</string>
     <string name="tbs_run">実行</string>
     <string name="fb_tab_workspace">ワークスペース</string>

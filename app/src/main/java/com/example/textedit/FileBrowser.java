@@ -106,6 +106,11 @@ final class FileBrowser {
     private TextView emptyView;
     private Button actionButton;
     private EditText nameInput;
+    private EditText extInput;
+    private LinearLayout upRow;
+    private String autoBase = "";        // phần tên do chương trình điền sẵn (gợi ý hoặc file vừa chạm)
+    private boolean extTouched;          // người dùng đã tự sửa ô đuôi
+    private boolean fieldsBusy;          // đang điền ô tên/đuôi bằng code, không tính là người dùng sửa
     private BaseAdapter adapter;
     private File start;
 
@@ -203,15 +208,64 @@ final class FileBrowser {
         for (TextView t : tabViews) tabs.addView(t, new LinearLayout.LayoutParams(0, dp(44), 1f));
         root.addView(tabs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)));
 
-        // --- thanh đường dẫn ---
-        crumbScroll = new HorizontalScrollView(act);
+        // --- thanh đường dẫn: các cấp thư mục chạm được (lướt ngang tự do) + nút Ngôi nhà về bộ nhớ gốc ---
+        LinearLayout crumbBar = new LinearLayout(act);
+        crumbBar.setOrientation(LinearLayout.HORIZONTAL);
+        crumbBar.setGravity(Gravity.CENTER_VERTICAL);
+        crumbBar.setBackgroundColor(crumbBg);
+        crumbScroll = new FlowScrollView(act);
         crumbScroll.setHorizontalScrollBarEnabled(false);
-        crumbScroll.setBackgroundColor(crumbBg);
         crumbRow = new LinearLayout(act);
         crumbRow.setOrientation(LinearLayout.HORIZONTAL);
         crumbRow.setGravity(Gravity.CENTER_VERTICAL);
         crumbScroll.addView(crumbRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(40)));
-        root.addView(crumbScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
+        crumbBar.addView(crumbScroll, new LinearLayout.LayoutParams(0, dp(40), 1f));
+        ImageView home = new ImageView(act);
+        home.setImageResource(R.drawable.ic_home);
+        home.setColorFilter(TEAL, PorterDuff.Mode.SRC_IN);
+        home.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        home.setPadding(dp(12), dp(8), dp(12), dp(8));
+        home.setContentDescription(act.getString(R.string.fb_tab_device));
+        TypedValue homeRipple = new TypedValue();
+        if (act.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, homeRipple, true)) {
+            home.setBackgroundResource(homeRipple.resourceId);
+        }
+        home.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                load(LocalFiles.primary());
+            }
+        });
+        crumbBar.addView(home, new LinearLayout.LayoutParams(dp(48), dp(40)));
+        root.addView(crumbBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
+
+        // --- hàng "← .." lùi ra thư mục cha (chỉ ở hộp thoại Lưu) ---
+        if (saveMode) {
+            upRow = new LinearLayout(act);
+            upRow.setOrientation(LinearLayout.HORIZONTAL);
+            upRow.setGravity(Gravity.CENTER_VERTICAL);
+            upRow.setPadding(dp(16), 0, dp(16), 0);
+            TypedValue upRipple = new TypedValue();
+            if (act.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, upRipple, true)) {
+                upRow.setBackgroundResource(upRipple.resourceId);
+            }
+            ImageView arrow = new ImageView(act);
+            arrow.setImageResource(R.drawable.ic_arrow_left);
+            arrow.setColorFilter(0xFF29B6F6, PorterDuff.Mode.SRC_IN);
+            upRow.addView(arrow, new LinearLayout.LayoutParams(dp(28), dp(28)));
+            TextView dots = new TextView(act);
+            dots.setText("  ..");
+            dots.setTextColor(fg);
+            dots.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+            upRow.addView(dots);
+            upRow.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    if (dir != null && dir.getParentFile() != null) load(dir.getParentFile());
+                }
+            });
+            root.addView(upRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(48)));
+        }
 
         // --- danh sách ---
         listView = new ListView(act);
@@ -248,35 +302,118 @@ final class FileBrowser {
 
         // --- thanh dưới ---
         LinearLayout footer = new LinearLayout(act);
-        footer.setOrientation(LinearLayout.HORIZONTAL);
-        footer.setGravity(Gravity.CENTER_VERTICAL);
         footer.setBackgroundColor(crumbBg);
         footer.setPadding(dp(12), dp(4), dp(12), dp(4));
         footer.setElevation(dp(4));
 
+        // Hộp thoại Lưu dùng nút phẳng chữ HOA xanh ngọc (HỦY BỎ / LƯU LẠI); hộp thoại Mở giữ nút "Mở N file".
+        actionButton = saveMode ? new Button(act, null, android.R.attr.borderlessButtonStyle) : new Button(act);
+        actionButton.setAllCaps(saveMode);
         if (saveMode) {
-            nameInput = new EditText(act);
-            nameInput.setSingleLine(true);
-            nameInput.setHint(R.string.file_name);
-            nameInput.setText(suggestedName);
-            nameInput.setTextColor(fg);
-            nameInput.setHintTextColor(sub);
-            nameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-            footer.addView(nameInput, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        } else {
-            View filler = new View(act);
-            footer.addView(filler, new LinearLayout.LayoutParams(0, 1, 1f));
+            actionButton.setTextColor(TEAL);
+            actionButton.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         }
-        actionButton = new Button(act);
-        actionButton.setAllCaps(false);
         actionButton.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 onAction();
             }
         });
-        footer.addView(actionButton, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        if (saveMode) {
+            footer.setOrientation(LinearLayout.VERTICAL);
+
+            // Hàng 1: "Tên tập tin:  [ tên ] . [ đuôi ]" — tên và đuôi tách thành hai ô riêng.
+            LinearLayout nameRow = new LinearLayout(act);
+            nameRow.setOrientation(LinearLayout.HORIZONTAL);
+            nameRow.setGravity(Gravity.CENTER_VERTICAL);
+            TextView label = new TextView(act);
+            label.setText(act.getString(R.string.file_name) + ":");
+            label.setTextColor(sub);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            nameRow.addView(label, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            String[] parts = FileNames.split(suggestedName);
+            autoBase = parts[0].trim();
+            nameInput = new EditText(act);
+            nameInput.setSingleLine(true);
+            nameInput.setHint(R.string.file_name);
+            nameInput.setText(parts[0]);
+            nameInput.setTextColor(fg);
+            nameInput.setHintTextColor(sub);
+            nameInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            nlp.leftMargin = dp(8);
+            nameRow.addView(nameInput, nlp);
+
+            TextView dot = new TextView(act);
+            dot.setText(" . ");
+            dot.setTextColor(fg);
+            dot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            dot.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            nameRow.addView(dot, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            extInput = new EditText(act);
+            extInput.setSingleLine(true);
+            extInput.setHint("txt");
+            extInput.setText(parts[1]);
+            extInput.setTextColor(fg);
+            extInput.setHintTextColor(sub);
+            extInput.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            extInput.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE);
+            extInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+                @Override
+                public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+                    onAction();
+                    return true;
+                }
+            });
+            extInput.addTextChangedListener(new android.text.TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int st, int c, int af) { }
+
+                @Override
+                public void onTextChanged(CharSequence s, int st, int b, int c) { }
+
+                @Override
+                public void afterTextChanged(android.text.Editable s) {
+                    if (!fieldsBusy) extTouched = true; // người dùng tự sửa đuôi: nghe theo đúng ô đuôi
+                }
+            });
+            nameRow.addView(extInput, new LinearLayout.LayoutParams(dp(72), ViewGroup.LayoutParams.WRAP_CONTENT));
+            footer.addView(nameRow, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+
+            // Hàng 2: HỦY BỎ | LƯU LẠI, căn phải.
+            LinearLayout buttons = new LinearLayout(act);
+            buttons.setOrientation(LinearLayout.HORIZONTAL);
+            buttons.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            Button cancel = new Button(act, null, android.R.attr.borderlessButtonStyle);
+            cancel.setAllCaps(true);
+            cancel.setText(R.string.cancel);
+            cancel.setTextColor(sub);
+            cancel.setOnClickListener(new View.OnClickListener() {
+                @Override
+                public void onClick(View v) {
+                    dialog.dismiss();
+                }
+            });
+            buttons.addView(cancel, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            buttons.addView(actionButton, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+            footer.addView(buttons, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            footer.setOrientation(LinearLayout.HORIZONTAL);
+            footer.setGravity(Gravity.CENTER_VERTICAL);
+            View filler = new View(act);
+            footer.addView(filler, new LinearLayout.LayoutParams(0, 1, 1f));
+            footer.addView(actionButton, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        }
         root.addView(footer, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -489,6 +626,7 @@ final class FileBrowser {
         buildCrumbs();
         updateTabs();
         updateFooter();
+        if (upRow != null) upRow.setVisibility(dir != null && dir.getParentFile() != null ? View.VISIBLE : View.GONE);
         if (entries.isEmpty()) {
             emptyView.setText(R.string.fb_empty);
             emptyView.setVisibility(View.VISIBLE);
@@ -543,14 +681,36 @@ final class FileBrowser {
         if (e.dir) {
             load(e.file);
         } else if (saveMode) {
-            nameInput.setText(e.name);
-            nameInput.setSelection(e.name.length());
+            setNameFields(e.name);
         } else {
             ArrayList<File> one = new ArrayList<>();
             one.add(e.file);
             dialog.dismiss();
             openListener.onOpen(one);
         }
+    }
+
+    /** Điền một tên file có sẵn vào hai ô: phần trước dấu chấm cuối vào ô tên, phần sau vào ô đuôi. */
+    private void setNameFields(String full) {
+        String[] parts = FileNames.split(full);
+        fieldsBusy = true;
+        nameInput.setText(parts[0]);
+        extInput.setText(parts[1]);
+        fieldsBusy = false;
+        autoBase = parts[0].trim();
+        extTouched = false;
+        nameInput.setSelection(nameInput.length());
+    }
+
+    /**
+     * Tên file đầy đủ theo hai ô. Nếu người dùng gõ cả đuôi vào ô tên (vd "Door.lua") mà không đụng tới ô đuôi thì lấy
+     * đúng ô tên, tránh thành "Door.lua.txt"; tên gợi ý hoặc file vừa chạm (có thể "a.tar" + "gz") luôn ghép nguyên vẹn.
+     */
+    private String currentSaveName() {
+        String base = nameInput.getText().toString().trim();
+        String ext = extInput.getText().toString().trim();
+        if (!extTouched && !base.equals(autoBase) && FileNames.looksComplete(base)) return base;
+        return FileNames.join(base, ext);
     }
 
     private boolean onLongTap(int position) {
@@ -582,7 +742,7 @@ final class FileBrowser {
 
     private void onAction() {
         if (saveMode) {
-            String n = nameInput.getText().toString().trim();
+            String n = currentSaveName();
             if (n.isEmpty() || n.indexOf('/') >= 0) {
                 Toast.makeText(act, R.string.fb_bad_name, Toast.LENGTH_SHORT).show();
                 return;
@@ -706,7 +866,10 @@ final class FileBrowser {
             if (e.dir) {
                 h.icon.setImageResource(R.drawable.ic_dir);
                 h.icon.clearColorFilter();
-                h.meta.setVisibility(View.GONE);
+                // Thư mục hiện ngày sửa đổi ngay dưới tên, như trong hộp thoại Lưu của QuickEdit.
+                h.meta.setVisibility(View.VISIBLE);
+                h.meta.setTextColor(sub);
+                h.meta.setText(dateFormat.format(new Date(e.modified)));
             } else {
                 h.icon.setImageResource(R.drawable.ic_file);
                 h.icon.setColorFilter(dark ? 0xFFB0BEC5 : 0xFF607D8B, PorterDuff.Mode.SRC_IN);
