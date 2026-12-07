@@ -301,4 +301,23 @@
     <string name="mb_act_find">Suchen</string>
     <string name="mb_act_run">Ausführen</string>
     <string name="mb_act_save">Speichern</string>
+    <string name="tbs_check">Prüfen</string>
+    <string name="check_ok">Keine Strukturfehler gefunden (end, then, do, Klammern, Zeichenketten). Ersetzt nicht Roblox Studio.</string>
+    <string name="run_as_menu">Ausführen als…</string>
+    <string name="runas_hdr_local">Auf diesem Gerät prüfen oder Vorschau ansehen</string>
+    <string name="runas_hdr_online">Online kompilieren und ausführen</string>
+    <string name="runas_luau_sub">Prüft auf fehlende end, then, do, Klammern und Zeichenketten – ohne Netzwerk</string>
+    <string name="runas_web_sub">Seite direkt in der App ansehen</string>
+    <string name="runas_new">NEU</string>
+    <string name="err_go_line">Zu Zeile %1$d</string>
+    <string name="err_raw">Zeile %2$d: %1$s</string>
+    <string name="err_missing_end">Fehlendes `end`: Das in Zeile %2$d geöffnete `%1$s` wird nie geschlossen.</string>
+    <string name="err_missing_kw">Zeile %3$d: Bei `%2$s` fehlt `%1$s`.</string>
+    <string name="err_extra_end">Zeile %1$d: überzähliges `end` – es gibt keinen offenen Block, der geschlossen werden könnte.</string>
+    <string name="err_unexpected">Zeile %2$d: unerwartetes `%1$s`.</string>
+    <string name="err_bracket_open">Das in Zeile %2$d geöffnete `%1$s` wird nie geschlossen.</string>
+    <string name="err_bracket_mismatch">Zeile %2$d: `%1$s` passt nicht zu dem in Zeile %4$d geöffneten `%3$s`.</string>
+    <string name="err_unclosed_string">Die in Zeile %1$d beginnende Zeichenkette wird nicht geschlossen.</string>
+    <string name="err_unclosed_comment">Der in Zeile %1$d beginnende Blockkommentar wird nicht geschlossen.</string>
+    <string name="err_return_last">`return` in Zeile %1$d muss die letzte Anweisung seines Blocks sein, aber danach folgt Zeile %2$d.</string>
 </resources>

@@ -301,4 +301,23 @@
     <string name="mb_act_find">찾기</string>
     <string name="mb_act_run">실행</string>
     <string name="mb_act_save">저장</string>
+    <string name="tbs_check">검사</string>
+    <string name="check_ok">구조 오류를 찾지 못했습니다 (end, then, do, 괄호, 문자열). Roblox Studio를 대체하지는 않습니다.</string>
+    <string name="run_as_menu">다음으로 실행…</string>
+    <string name="runas_hdr_local">이 기기에서 검사 또는 미리보기</string>
+    <string name="runas_hdr_online">온라인으로 컴파일하여 실행</string>
+    <string name="runas_luau_sub">빠진 end, then, do, 괄호, 문자열을 검사합니다 — 네트워크 불필요</string>
+    <string name="runas_web_sub">앱 안에서 페이지를 바로 미리봅니다</string>
+    <string name="runas_new">신규</string>
+    <string name="err_go_line">%1$d번째 줄로 이동</string>
+    <string name="err_raw">%2$d번째 줄: %1$s</string>
+    <string name="err_missing_end">`end` 누락: %2$d번째 줄에서 연 `%1$s`가 닫히지 않았습니다.</string>
+    <string name="err_missing_kw">%3$d번째 줄: `%2$s`에 `%1$s`가 없습니다.</string>
+    <string name="err_extra_end">%1$d번째 줄: 불필요한 `end` — 닫을 열린 블록이 없습니다.</string>
+    <string name="err_unexpected">%2$d번째 줄: 예기치 않은 `%1$s`입니다.</string>
+    <string name="err_bracket_open">%2$d번째 줄에서 연 `%1$s`가 닫히지 않았습니다.</string>
+    <string name="err_bracket_mismatch">%2$d번째 줄: `%1$s`가 %4$d번째 줄에서 연 `%3$s`와 맞지 않습니다.</string>
+    <string name="err_unclosed_string">%1$d번째 줄에서 시작한 문자열이 닫히지 않았습니다.</string>
+    <string name="err_unclosed_comment">%1$d번째 줄에서 시작한 블록 주석이 닫히지 않았습니다.</string>
+    <string name="err_return_last">%1$d번째 줄의 `return`은 블록의 마지막 문장이어야 하지만 그 뒤에 %2$d번째 줄이 있습니다.</string>
 </resources>

@@ -301,4 +301,23 @@
     <string name="mb_act_find">Cari</string>
     <string name="mb_act_run">Jalankan</string>
     <string name="mb_act_save">Simpan</string>
+    <string name="tbs_check">Periksa</string>
+    <string name="check_ok">Tidak ada kesalahan struktur (end, then, do, tanda kurung, string). Tidak menggantikan Roblox Studio.</string>
+    <string name="run_as_menu">Jalankan sebagai…</string>
+    <string name="runas_hdr_local">Periksa atau pratinjau di perangkat ini</string>
+    <string name="runas_hdr_online">Kompilasi dan jalankan online</string>
+    <string name="runas_luau_sub">Memeriksa end, then, do, tanda kurung, dan string yang hilang — tanpa jaringan</string>
+    <string name="runas_web_sub">Lihat halaman langsung di dalam aplikasi</string>
+    <string name="runas_new">BARU</string>
+    <string name="err_go_line">Ke baris %1$d</string>
+    <string name="err_raw">Baris %2$d: %1$s</string>
+    <string name="err_missing_end">`end` hilang: `%1$s` yang dibuka di baris %2$d tidak pernah ditutup.</string>
+    <string name="err_missing_kw">Baris %3$d: `%2$s` kekurangan `%1$s`.</string>
+    <string name="err_extra_end">Baris %1$d: `end` berlebih — tidak ada blok terbuka yang bisa ditutup.</string>
+    <string name="err_unexpected">Baris %2$d: `%1$s` tidak diharapkan.</string>
+    <string name="err_bracket_open">`%1$s` yang dibuka di baris %2$d tidak pernah ditutup.</string>
+    <string name="err_bracket_mismatch">Baris %2$d: `%1$s` tidak cocok dengan `%3$s` yang dibuka di baris %4$d.</string>
+    <string name="err_unclosed_string">String yang dimulai di baris %1$d tidak ditutup.</string>
+    <string name="err_unclosed_comment">Komentar blok yang dimulai di baris %1$d tidak ditutup.</string>
+    <string name="err_return_last">`return` di baris %1$d harus menjadi pernyataan terakhir dalam bloknya, tetapi baris %2$d muncul setelahnya.</string>
 </resources>

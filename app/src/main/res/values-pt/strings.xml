@@ -301,4 +301,23 @@
     <string name="mb_act_find">Buscar</string>
     <string name="mb_act_run">Executar</string>
     <string name="mb_act_save">Salvar</string>
+    <string name="tbs_check">Verificar</string>
+    <string name="check_ok">Nenhum erro de estrutura encontrado (end, then, do, parênteses, strings). Não substitui o Roblox Studio.</string>
+    <string name="run_as_menu">Executar como…</string>
+    <string name="runas_hdr_local">Verificar ou pré-visualizar neste dispositivo</string>
+    <string name="runas_hdr_online">Compilar e executar online</string>
+    <string name="runas_luau_sub">Verifica end, then, do, parênteses e strings em falta, sem precisar de rede</string>
+    <string name="runas_web_sub">Ver a página dentro do aplicativo</string>
+    <string name="runas_new">NOVO</string>
+    <string name="err_go_line">Ir para a linha %1$d</string>
+    <string name="err_raw">Linha %2$d: %1$s</string>
+    <string name="err_missing_end">Falta `end`: o `%1$s` aberto na linha %2$d nunca é fechado.</string>
+    <string name="err_missing_kw">Linha %3$d: `%2$s` está sem `%1$s`.</string>
+    <string name="err_extra_end">Linha %1$d: `end` a mais — não há nenhum bloco aberto para fechar.</string>
+    <string name="err_unexpected">Linha %2$d: `%1$s` inesperado.</string>
+    <string name="err_bracket_open">O `%1$s` aberto na linha %2$d nunca é fechado.</string>
+    <string name="err_bracket_mismatch">Linha %2$d: `%1$s` não corresponde ao `%3$s` aberto na linha %4$d.</string>
+    <string name="err_unclosed_string">A string que começa na linha %1$d não está fechada.</string>
+    <string name="err_unclosed_comment">O comentário de bloco que começa na linha %1$d não está fechado.</string>
+    <string name="err_return_last">`return` na linha %1$d deve ser a última instrução do seu bloco, mas a linha %2$d vem depois.</string>
 </resources>

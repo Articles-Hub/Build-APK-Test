@@ -124,6 +124,13 @@ public class MainActivity extends Activity {
     private LinearLayout miniBarContainer;
     private LinearLayout rootCol;
 
+    // Thanh lỗi nổi + nút Chạy / Kiểm tra
+    private View errorBar;
+    private TextView errorText;
+    private TextView errorGo;
+    private LinearLayout runBtn;          // nút Chạy trong hàng nút nhanh (đổi thành Kiểm tra với mã Luau)
+    private boolean runIsCheck;           // tài liệu hiện tại là Luau/Roblox: Chạy = Kiểm tra
+
     private static final int REQ_STORAGE = 3;
     private static final int REQ_STORAGE_SETTINGS = 4;
     private Runnable afterStorageGrant;
@@ -221,6 +228,16 @@ public class MainActivity extends Activity {
         statusLang = (TextView) findViewById(R.id.status_lang);
         statusEnc = (TextView) findViewById(R.id.status_enc);
         rootCol = (LinearLayout) findViewById(R.id.root);
+        errorBar = findViewById(R.id.error_bar);
+        errorText = (TextView) findViewById(R.id.error_text);
+        errorGo = (TextView) findViewById(R.id.error_go);
+        ((ImageView) findViewById(R.id.error_close)).setColorFilter(0xFFFFFFFF);
+        findViewById(R.id.error_close).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                clearIssue();
+            }
+        });
         installKeyboardGuard();
 
         hl = new HighlightController(editor);
@@ -240,6 +257,12 @@ public class MainActivity extends Activity {
         editor.setFilters(new InputFilter[]{readOnlyFilter, autoPairFilter, autoIndentFilter});
         installSelectionMenu();
         editor.addTextChangedListener(watcher);
+        editor.setOnErrorCleared(new Runnable() {
+            @Override
+            public void run() {
+                errorBar.setVisibility(View.GONE); // văn bản vừa bị sửa: dấu lỗi trong ô soạn thảo đã tự mất
+            }
+        });
 
         buildToolbar();
         buildMiniBar();
@@ -514,7 +537,8 @@ public class MainActivity extends Activity {
 
         // Nhóm 1: việc dùng thường xuyên nhất
         addMenuRow(col, getString(R.string.action_find), -1, () -> showSearch(false));
-        addMenuRow(col, getString(R.string.action_run_menu), -1, () -> runFile());
+        addMenuRow(col, getString(runIsCheck ? R.string.tbs_check : R.string.action_run_menu), -1, () -> runFile());
+        addMenuRow(col, getString(R.string.run_as_menu), -1, () -> showRunAs());
         addMenuRow(col, getString(R.string.action_goto), -1, () -> gotoLineDialog());
         addMenuDivider(col);
         // Nhóm 2: chế độ hiển thị / khoá (tên khớp với màn hình Cài đặt)
@@ -777,6 +801,7 @@ public class MainActivity extends Activity {
 
     /** Đưa nội dung của tài liệu vào ô soạn thảo. */
     private void showDoc(final Doc d) {
+        clearIssue();
         configureForLargeFile(d.text.length());
         loading = true;
         editor.setText(d.text);
@@ -803,6 +828,7 @@ public class MainActivity extends Activity {
         renderTabs();
         updateSearchHighlight();
         scheduleSession();
+        updateRunButton();
     }
 
     /** Thẻ trống mới, dùng bảng mã và kiểu xuống dòng mặc định trong Cài đặt. */
@@ -1612,7 +1638,7 @@ public class MainActivity extends Activity {
         tbButton(row, R.drawable.ic_arrow_left, R.string.tbs_left, false, new Runnable() { public void run() { moveCursor(-1); } });
         tbButton(row, R.drawable.ic_save, R.string.tbs_save, false, new Runnable() { public void run() { save(); } });
         tbButton(row, R.drawable.ic_arrow_right, R.string.tbs_right, false, new Runnable() { public void run() { moveCursor(1); } });
-        tbButton(row, R.drawable.ic_play, R.string.tbs_run, true, new Runnable() { public void run() { runFile(); } });
+        runBtn = tbButton(row, R.drawable.ic_play, R.string.tbs_run, true, new Runnable() { public void run() { runFile(); } });
         tbButton(row, R.drawable.ic_close, R.string.close, false, new Runnable() { public void run() { closeCurrentTab(); } });
     }
 
@@ -1641,7 +1667,7 @@ public class MainActivity extends Activity {
         closeTab(sCur);
     }
 
-    private void tbButton(LinearLayout row, int iconRes, int labelRes, boolean accent, final Runnable action) {
+    private LinearLayout tbButton(LinearLayout row, int iconRes, int labelRes, boolean accent, final Runnable action) {
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setGravity(Gravity.CENTER);
@@ -1676,12 +1702,37 @@ public class MainActivity extends Activity {
         // ngang chia đều cho các nút; nếu tổng chiều rộng vẫn lớn hơn màn hình thì cả hàng cuộn ngang.
         b.setMinimumWidth(dp(44));
         row.addView(b, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(48), 1f));
+        return b;
+    }
+
+    /** Màu nhấn của nút Chạy; nút Kiểm tra (khiên) dùng xanh lơ sáng #00E5FF trên nền tối. */
+    private int runAccent() {
+        if (runIsCheck) return dark ? 0xFF00E5FF : 0xFF00838F;
+        return dark ? 0xFF26A69A : 0xFF00796B;
+    }
+
+    /** Tài liệu Luau / Roblox: nút Chạy đổi thành nút Kiểm tra (khiên) ở hàng nút nhanh và trong Mini Bar. */
+    private void updateRunButton() {
+        boolean check = !sDocs.isEmpty() && isLuauDoc();
+        boolean changed = check != runIsCheck;
+        runIsCheck = check;
+        if (runBtn != null) {
+            ((ImageView) runBtn.getChildAt(0)).setImageResource(check ? R.drawable.ic_shield : R.drawable.ic_play);
+            ((TextView) runBtn.getChildAt(1)).setText(check ? R.string.tbs_check : R.string.tbs_run);
+            runBtn.setContentDescription(getString(check ? R.string.tbs_check : R.string.tbs_run));
+            ((ImageView) runBtn.getChildAt(0)).setColorFilter(runAccent());
+            ((TextView) runBtn.getChildAt(1)).setTextColor(runAccent());
+        }
+        if (changed) {
+            buildMiniBar();
+            tintMiniBar(miniBarColor);
+        }
     }
 
     /** Tô màu icon và nhãn; riêng nút Chạy dùng màu nhấn xanh ngọc để nổi bật. */
     private void tintToolbar(int color) {
         LinearLayout row = (LinearLayout) findViewById(R.id.toolbar_row);
-        int accent = dark ? 0xFF26A69A : 0xFF00796B;
+        int accent = runAccent();
         for (int i = 0; i < row.getChildCount(); i++) {
             View v = row.getChildAt(i);
             if (!(v instanceof LinearLayout)) continue;
@@ -2295,6 +2346,7 @@ public class MainActivity extends Activity {
                     configureHighlight(true);
                     updateTitle();
                     updateStatus();
+                    updateRunButton();
                 }
                 renderTabs();
                 refreshDrawer();
@@ -2672,6 +2724,7 @@ public class MainActivity extends Activity {
                         cur().langOverride = which == 0 ? null : names.get(which - 1);
                         configureHighlight(true);
                         updateStatus();
+                        updateRunButton();
                     }
                 })
                 .show();
@@ -2757,8 +2810,24 @@ public class MainActivity extends Activity {
         else PreviewDialog.showAsset(this, l.adoc ? "adoc" : "md", text, dark);
     }
 
-    /** "Thực hiện": xem trước nếu là HTML/CSS/Markdown/AsciiDoc, chạy cục bộ nếu là JS, còn lại chạy online. */
+    /**
+     * Tài liệu Luau / Roblox: đuôi .lua / .luau (hoặc ngôn ngữ chọn thủ công là Lua), hoặc văn bản chưa rõ ngôn ngữ
+     * nhưng có dấu hiệu Roblox (game:GetService, Instance.new, task.wait...). Với chúng, "Chạy" thành "Kiểm tra".
+     */
+    private boolean isLuauDoc() {
+        Doc d = cur();
+        Lang l = d.lang();
+        if (l != null) return "Lua".equals(l.name);
+        CharSequence t = editor.getText();
+        return CodeChecker.looksRoblox(t.length() > 100000 ? t.subSequence(0, 100000).toString() : t.toString());
+    }
+
+    /** "Thực hiện": kiểm tra nếu là Luau, xem trước nếu là HTML/CSS/Markdown/AsciiDoc, chạy cục bộ nếu là JS, còn lại chạy online. */
     private void runFile() {
+        if (isLuauDoc()) {
+            checkLuau();
+            return;
+        }
         if (canPreview()) {
             preview();
             return;
@@ -2778,16 +2847,114 @@ public class MainActivity extends Activity {
             confirmCompiler(name);
             return;
         }
-        final List<String> names = OnlineCompiler.supportedNames();
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.run_as)
-                .setItems(names.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface di, int which) {
-                        confirmCompiler(names.get(which));
-                    }
-                })
-                .show();
+        showRunAs();
+    }
+
+    /** "Chạy như…": chọn cách chạy tài liệu hiện tại — kiểm tra Luau, xem như trang web, hoặc một ngôn ngữ chạy online. */
+    private void showRunAs() {
+        Lang l = cur().lang();
+        RunAsDialog.show(this, OnlineCompiler.supportedNames(), l == null ? null : l.name, new RunAsDialog.Listener() {
+            @Override
+            public void onLuau() {
+                checkLuau();
+            }
+
+            @Override
+            public void onWeb() {
+                runAsWeb();
+            }
+
+            @Override
+            public void onCompiler(String langName) {
+                confirmCompiler(langName);
+            }
+        });
+    }
+
+    /** Chạy tài liệu như HTML / CSS / JS: JS chạy trong khung riêng, CSS xem như tờ kiểu, còn lại hiện như trang web. */
+    private void runAsWeb() {
+        Lang l = cur().lang();
+        String e = ext(cur().fileName());
+        String text = editor.getText().toString();
+        if (e.equals("js") || e.equals("mjs")) PreviewDialog.runJs(this, text);
+        else if (l != null && l.kind == Lang.CSS) PreviewDialog.showAsset(this, "css", text, dark);
+        else PreviewDialog.showHtml(this, text, dark);
+    }
+
+    // ---------- Kiểm tra lỗi ----------
+
+    /** Kiểm tra cấu trúc mã Luau ngay trên máy: không cần mạng và không gửi mã đi đâu. */
+    private void checkLuau() {
+        final String code = editor.getText().toString();
+        final int ver = textVersion;
+        Net.run(new Net.Task<CodeChecker.Issue>() {
+            @Override
+            public CodeChecker.Issue call() throws Exception {
+                try {
+                    return CodeChecker.checkLuau(code);
+                } catch (StackOverflowError e) {
+                    throw new Exception("The code is nested too deeply to check");
+                }
+            }
+        }, new Net.Done<CodeChecker.Issue>() {
+            @Override
+            public void done(CodeChecker.Issue issue, Exception err) {
+                if (isDestroyed() || ver != textVersion) return; // văn bản đã đổi trong lúc kiểm tra: kết quả cũ không còn đúng
+                if (err != null) {
+                    Toast.makeText(MainActivity.this, String.valueOf(err.getMessage()), Toast.LENGTH_LONG).show();
+                } else if (issue == null) {
+                    clearIssue();
+                    Toast.makeText(MainActivity.this, R.string.check_ok, Toast.LENGTH_LONG).show();
+                } else {
+                    showIssue(issue);
+                }
+            }
+        });
+    }
+
+    /** Hiện lỗi: đánh dấu đỏ dòng lỗi trong ô soạn thảo, mở thanh lỗi nổi và đưa con trỏ cùng màn hình tới dòng đó. */
+    private void showIssue(CodeChecker.Issue is) {
+        final int line = Math.max(1, Math.min(is.line, editor.totalLines()));
+        errorText.setText(issueText(is));
+        errorGo.setText(getString(R.string.err_go_line, line));
+        errorGo.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                gotoLine(line, 1);
+            }
+        });
+        errorBar.setVisibility(View.VISIBLE);
+        editor.setErrorLine(line - 1);
+        gotoLine(line, 1);
+    }
+
+    private void clearIssue() {
+        if (errorBar != null) errorBar.setVisibility(View.GONE);
+        if (editor != null) editor.setErrorLine(-1);
+    }
+
+    private String issueText(CodeChecker.Issue is) {
+        switch (is.kind) {
+            case CodeChecker.MISSING_END:
+                return getString(R.string.err_missing_end, is.a, is.line);
+            case CodeChecker.MISSING_KW:
+                return getString(R.string.err_missing_kw, is.a, is.b, is.line);
+            case CodeChecker.UNEXPECTED:
+                return "end".equals(is.a) ? getString(R.string.err_extra_end, is.line)
+                        : getString(R.string.err_unexpected, is.a, is.line);
+            case CodeChecker.UNCLOSED_BRACKET:
+                return getString(R.string.err_bracket_open, is.a, is.line);
+            case CodeChecker.BRACKET_MISMATCH:
+                return getString(R.string.err_bracket_mismatch, is.a, is.line, is.b, is.n);
+            case CodeChecker.UNCLOSED_STRING:
+                return getString(R.string.err_unclosed_string, is.line);
+            case CodeChecker.UNCLOSED_COMMENT:
+                return getString(R.string.err_unclosed_comment, is.line);
+            case CodeChecker.RETURN_LAST:
+                return getString(R.string.err_return_last, is.line, is.n);
+            default:
+                return getString(R.string.err_raw, is.a, is.line);
+        }
     }
 
     private void confirmCompiler(final String langName) {
@@ -2834,6 +3001,7 @@ public class MainActivity extends Activity {
 
     private void runOnServer(final String langName, final String base, final String stdin) {
         final String code = editor.getText().toString();
+        final int ver = textVersion;
         final String token = Prefs.get(this).getString(Prefs.COMPILER_TOKEN, "");
         Toast.makeText(this, R.string.running, Toast.LENGTH_SHORT).show();
         Net.run(new Net.Task<String>() {
@@ -2853,11 +3021,24 @@ public class MainActivity extends Activity {
                 tv.setPadding(dp(16), dp(12), dp(16), dp(12));
                 ScrollView sv = new ScrollView(MainActivity.this);
                 sv.addView(tv);
-                new AlertDialog.Builder(MainActivity.this)
+                AlertDialog.Builder box = new AlertDialog.Builder(MainActivity.this)
                         .setTitle(err != null ? getString(R.string.error) : getString(R.string.run_output))
                         .setView(sv)
-                        .setPositiveButton(R.string.close, null)
-                        .show();
+                        .setPositiveButton(R.string.close, null);
+                // Lỗi biên dịch / chạy có số dòng: đánh dấu đỏ dòng đó ngay (chỉ khi văn bản chưa bị sửa kể từ lúc gửi đi).
+                final CodeChecker.Issue issue = err == null && ver == textVersion && !isDestroyed()
+                        ? CodeChecker.fromReport(report, editor.totalLines()) : null;
+                if (issue != null) {
+                    showIssue(issue);
+                    box.setNeutralButton(getString(R.string.err_go_line, issue.line),
+                            new android.content.DialogInterface.OnClickListener() {
+                                @Override
+                                public void onClick(android.content.DialogInterface di, int w) {
+                                    gotoLine(issue.line, 1);
+                                }
+                            });
+                }
+                box.show();
             }
         });
     }
@@ -3352,6 +3533,9 @@ public class MainActivity extends Activity {
 
     private View miniButton(final int idx, final MiniBar.Item it, TypedValue ripple) {
         String spec = MiniBar.effectiveIcon(it);
+        if (runIsCheck && it.kind == MiniBar.ACTION && MiniBar.RUN.equals(it.value) && it.icon.isEmpty()) {
+            spec = MiniBar.ICON_RES + "ic_shield"; // mã Luau: nút Chạy trong Mini Bar cũng thành nút Kiểm tra
+        }
         Drawable icon = spec.isEmpty() ? null : miniIcon(spec);
         View v;
         if (icon != null) {
@@ -3372,7 +3556,9 @@ public class MainActivity extends Activity {
         }
         if (ripple.resourceId != 0) v.setBackgroundResource(ripple.resourceId);
         if (icon != null) v.setPadding(dp(11), dp(9), dp(11), dp(9)); // đặt sau nền để nền không ghi đè khoảng đệm
-        v.setContentDescription(it.kind == MiniBar.ACTION ? miniActionName(it.value) : MiniBar.displayLabel(it));
+        boolean runCheck = runIsCheck && it.kind == MiniBar.ACTION && MiniBar.RUN.equals(it.value);
+        v.setContentDescription(runCheck ? getString(R.string.tbs_check)
+                : it.kind == MiniBar.ACTION ? miniActionName(it.value) : MiniBar.displayLabel(it));
         v.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View c) {

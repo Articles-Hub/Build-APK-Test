@@ -301,4 +301,23 @@
     <string name="mb_act_find">查找</string>
     <string name="mb_act_run">运行</string>
     <string name="mb_act_save">保存</string>
+    <string name="tbs_check">检查</string>
+    <string name="check_ok">未发现结构错误（end、then、do、括号、字符串）。不能替代 Roblox Studio。</string>
+    <string name="run_as_menu">运行方式…</string>
+    <string name="runas_hdr_local">在此设备上检查或预览</string>
+    <string name="runas_hdr_online">在线编译并运行</string>
+    <string name="runas_luau_sub">检查缺少的 end、then、do、括号和字符串——无需联网</string>
+    <string name="runas_web_sub">直接在应用内预览网页</string>
+    <string name="runas_new">新</string>
+    <string name="err_go_line">转到第 %1$d 行</string>
+    <string name="err_raw">第 %2$d 行：%1$s</string>
+    <string name="err_missing_end">缺少 `end`：第 %2$d 行打开的 `%1$s` 没有关闭。</string>
+    <string name="err_missing_kw">第 %3$d 行：`%2$s` 缺少 `%1$s`。</string>
+    <string name="err_extra_end">第 %1$d 行：多余的 `end`——没有可关闭的已打开代码块。</string>
+    <string name="err_unexpected">第 %2$d 行：意外的 `%1$s`。</string>
+    <string name="err_bracket_open">第 %2$d 行打开的 `%1$s` 没有关闭。</string>
+    <string name="err_bracket_mismatch">第 %2$d 行：`%1$s` 与第 %4$d 行打开的 `%3$s` 不匹配。</string>
+    <string name="err_unclosed_string">从第 %1$d 行开始的字符串没有关闭。</string>
+    <string name="err_unclosed_comment">从第 %1$d 行开始的块注释没有关闭。</string>
+    <string name="err_return_last">第 %1$d 行的 `return` 必须是其代码块的最后一条语句，但其后还有第 %2$d 行。</string>
 </resources>

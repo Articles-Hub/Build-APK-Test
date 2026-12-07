@@ -301,4 +301,23 @@
     <string name="mb_act_find">Tìm kiếm</string>
     <string name="mb_act_run">Chạy</string>
     <string name="mb_act_save">Lưu</string>
+    <string name="tbs_check">Kiểm tra</string>
+    <string name="check_ok">Không thấy lỗi cấu trúc nào (end, then, do, ngoặc, chuỗi). Chưa thay thế được Roblox Studio.</string>
+    <string name="run_as_menu">Chạy như…</string>
+    <string name="runas_hdr_local">Kiểm tra hoặc xem thử ngay trên máy</string>
+    <string name="runas_hdr_online">Biên dịch và chạy online</string>
+    <string name="runas_luau_sub">Kiểm tra thiếu end, then, do, ngoặc, chuỗi — không cần mạng</string>
+    <string name="runas_web_sub">Xem trang web ngay trong ứng dụng</string>
+    <string name="runas_new">MỚI</string>
+    <string name="err_go_line">Đến dòng %1$d</string>
+    <string name="err_raw">Dòng %2$d: %1$s</string>
+    <string name="err_missing_end">Thiếu `end`: `%1$s` mở ở dòng %2$d chưa được đóng.</string>
+    <string name="err_missing_kw">Dòng %3$d: `%2$s` thiếu `%1$s`.</string>
+    <string name="err_extra_end">Dòng %1$d: thừa `end` — không có khối nào đang mở để đóng.</string>
+    <string name="err_unexpected">Dòng %2$d: `%1$s` không đúng chỗ.</string>
+    <string name="err_bracket_open">Ngoặc `%1$s` mở ở dòng %2$d chưa được đóng.</string>
+    <string name="err_bracket_mismatch">Dòng %2$d: `%1$s` không khớp với `%3$s` mở ở dòng %4$d.</string>
+    <string name="err_unclosed_string">Chuỗi bắt đầu ở dòng %1$d chưa được đóng.</string>
+    <string name="err_unclosed_comment">Chú thích nhiều dòng bắt đầu ở dòng %1$d chưa được đóng.</string>
+    <string name="err_return_last">`return` ở dòng %1$d phải là lệnh cuối của khối, nhưng dòng %2$d vẫn còn lệnh phía sau.</string>
 </resources>

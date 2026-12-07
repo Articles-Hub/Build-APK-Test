@@ -170,7 +170,7 @@ final class Langs {
 
         // ===== Họ -- =====
         dash("SQL", "sql ddl dml pgsql plsql mysql tsql psql", KW_SQL).ci().block("/*", "*/");
-        dash("Lua", "lua", KW_LUA).block("--[[", "]]").quotes("\"'");
+        dash("Lua", "lua luau", KW_LUA + " continue").block("--[[", "]]").quotes("\"'"); // luau = Roblox
         dash("Haskell", "hs lhs hsc", KW_HS).block("{-", "-}").quotes("\"").charLit().types();
         dash("Elm", "elm", KW_ELM).block("{-", "-}").types();
         dash("Ada", "adb ads ada gpr", KW_ADA).ci().quotes("\"");

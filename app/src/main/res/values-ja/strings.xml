@@ -301,4 +301,23 @@
     <string name="mb_act_find">検索</string>
     <string name="mb_act_run">実行</string>
     <string name="mb_act_save">保存</string>
+    <string name="tbs_check">チェック</string>
+    <string name="check_ok">構造上のエラーは見つかりませんでした（end、then、do、括弧、文字列）。Roblox Studio の代わりにはなりません。</string>
+    <string name="run_as_menu">実行形式を選択…</string>
+    <string name="runas_hdr_local">この端末でチェック／プレビュー</string>
+    <string name="runas_hdr_online">オンラインでコンパイルして実行</string>
+    <string name="runas_luau_sub">end、then、do、括弧、文字列の抜けをチェックします（ネットワーク不要）</string>
+    <string name="runas_web_sub">アプリ内でページをプレビューします</string>
+    <string name="runas_new">新機能</string>
+    <string name="err_go_line">%1$d 行目へ</string>
+    <string name="err_raw">%2$d 行目: %1$s</string>
+    <string name="err_missing_end">`end` がありません: %2$d 行目で開いた `%1$s` が閉じられていません。</string>
+    <string name="err_missing_kw">%3$d 行目: `%2$s` に `%1$s` がありません。</string>
+    <string name="err_extra_end">%1$d 行目: `end` が余分です。閉じるべき開いたブロックがありません。</string>
+    <string name="err_unexpected">%2$d 行目: 予期しない `%1$s` です。</string>
+    <string name="err_bracket_open">%2$d 行目で開いた `%1$s` が閉じられていません。</string>
+    <string name="err_bracket_mismatch">%2$d 行目: `%1$s` は %4$d 行目で開いた `%3$s` と対応していません。</string>
+    <string name="err_unclosed_string">%1$d 行目から始まる文字列が閉じられていません。</string>
+    <string name="err_unclosed_comment">%1$d 行目から始まるブロックコメントが閉じられていません。</string>
+    <string name="err_return_last">%1$d 行目の `return` はブロックの最後の文でなければなりませんが、%2$d 行目がその後に続いています。</string>
 </resources>

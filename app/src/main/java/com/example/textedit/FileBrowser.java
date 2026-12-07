@@ -872,7 +872,10 @@ final class FileBrowser {
                 h.meta.setText(dateFormat.format(new Date(e.modified)));
             } else {
                 h.icon.setImageResource(R.drawable.ic_file);
-                h.icon.setColorFilter(dark ? 0xFFB0BEC5 : 0xFF607D8B, PorterDuff.Mode.SRC_IN);
+                // Tệp Roblox Luau (.lua / .luau) có icon xanh Roblox #00A2FF, các tệp khác xám xanh.
+                String lowerName = e.name.toLowerCase(java.util.Locale.ROOT);
+                boolean luau = lowerName.endsWith(".lua") || lowerName.endsWith(".luau");
+                h.icon.setColorFilter(luau ? 0xFF00A2FF : dark ? 0xFFB0BEC5 : 0xFF607D8B, PorterDuff.Mode.SRC_IN);
                 h.meta.setVisibility(View.VISIBLE);
                 h.meta.setTextColor(sub);
                 h.meta.setText(Formatter.formatShortFileSize(act, e.size) + "  ·  "

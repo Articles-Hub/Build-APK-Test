@@ -301,4 +301,23 @@
     <string name="mb_act_find">ค้นหา</string>
     <string name="mb_act_run">เรียกใช้</string>
     <string name="mb_act_save">บันทึก</string>
+    <string name="tbs_check">ตรวจสอบ</string>
+    <string name="check_ok">ไม่พบข้อผิดพลาดด้านโครงสร้าง (end, then, do, วงเล็บ, สตริง) แต่ไม่สามารถแทนที่ Roblox Studio ได้</string>
+    <string name="run_as_menu">เรียกใช้เป็น…</string>
+    <string name="runas_hdr_local">ตรวจสอบหรือดูตัวอย่างบนอุปกรณ์นี้</string>
+    <string name="runas_hdr_online">คอมไพล์และเรียกใช้ออนไลน์</string>
+    <string name="runas_luau_sub">ตรวจหา end, then, do, วงเล็บ และสตริงที่ขาดหาย — ไม่ต้องใช้เครือข่าย</string>
+    <string name="runas_web_sub">ดูตัวอย่างหน้าเว็บในแอปได้ทันที</string>
+    <string name="runas_new">ใหม่</string>
+    <string name="err_go_line">ไปที่บรรทัด %1$d</string>
+    <string name="err_raw">บรรทัด %2$d: %1$s</string>
+    <string name="err_missing_end">ขาด `end`: `%1$s` ที่เปิดไว้ในบรรทัด %2$d ไม่ได้ถูกปิด</string>
+    <string name="err_missing_kw">บรรทัด %3$d: `%2$s` ขาด `%1$s`</string>
+    <string name="err_extra_end">บรรทัด %1$d: `end` เกินมา — ไม่มีบล็อกที่เปิดอยู่ให้ปิด</string>
+    <string name="err_unexpected">บรรทัด %2$d: พบ `%1$s` ที่ไม่คาดคิด</string>
+    <string name="err_bracket_open">`%1$s` ที่เปิดไว้ในบรรทัด %2$d ไม่ได้ถูกปิด</string>
+    <string name="err_bracket_mismatch">บรรทัด %2$d: `%1$s` ไม่ตรงกับ `%3$s` ที่เปิดไว้ในบรรทัด %4$d</string>
+    <string name="err_unclosed_string">สตริงที่เริ่มในบรรทัด %1$d ไม่ได้ถูกปิด</string>
+    <string name="err_unclosed_comment">คอมเมนต์แบบบล็อกที่เริ่มในบรรทัด %1$d ไม่ได้ถูกปิด</string>
+    <string name="err_return_last">`return` ในบรรทัด %1$d ต้องเป็นคำสั่งสุดท้ายของบล็อก แต่ยังมีบรรทัด %2$d ตามหลังอยู่</string>
 </resources>

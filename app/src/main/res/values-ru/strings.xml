@@ -301,4 +301,23 @@
     <string name="mb_act_find">Найти</string>
     <string name="mb_act_run">Запустить</string>
     <string name="mb_act_save">Сохранить</string>
+    <string name="tbs_check">Проверка</string>
+    <string name="check_ok">Структурных ошибок не найдено (end, then, do, скобки, строковые литералы). Не заменяет Roblox Studio.</string>
+    <string name="run_as_menu">Запустить как…</string>
+    <string name="runas_hdr_local">Проверка или просмотр на этом устройстве</string>
+    <string name="runas_hdr_online">Компиляция и запуск онлайн</string>
+    <string name="runas_luau_sub">Ищет пропущенные end, then, do, скобки и строковые литералы — без сети</string>
+    <string name="runas_web_sub">Посмотреть страницу прямо в приложении</string>
+    <string name="runas_new">НОВОЕ</string>
+    <string name="err_go_line">К строке %1$d</string>
+    <string name="err_raw">Строка %2$d: %1$s</string>
+    <string name="err_missing_end">Не хватает `end`: `%1$s`, открытый в строке %2$d, нигде не закрыт.</string>
+    <string name="err_missing_kw">Строка %3$d: у `%2$s` нет `%1$s`.</string>
+    <string name="err_extra_end">Строка %1$d: лишний `end` — нет открытого блока, который можно закрыть.</string>
+    <string name="err_unexpected">Строка %2$d: неожиданный `%1$s`.</string>
+    <string name="err_bracket_open">Скобка `%1$s`, открытая в строке %2$d, не закрыта.</string>
+    <string name="err_bracket_mismatch">Строка %2$d: `%1$s` не соответствует `%3$s`, открытой в строке %4$d.</string>
+    <string name="err_unclosed_string">Строковый литерал, начатый в строке %1$d, не закрыт.</string>
+    <string name="err_unclosed_comment">Блочный комментарий, начатый в строке %1$d, не закрыт.</string>
+    <string name="err_return_last">`return` в строке %1$d должен быть последним оператором блока, но после него идёт строка %2$d.</string>
 </resources>

@@ -83,6 +83,14 @@ public class LineNumberEditText extends EditText {
     private Paint lineBorderPaint;
     private final RectF lineBox = new RectF();
 
+    // Dòng lỗi do bộ kiểm tra tìm ra: khung đỏ bo góc quanh cả số dòng lẫn hàng code, số dòng to hơn, đậm, màu đỏ.
+    // Mất đi ngay khi người dùng sửa văn bản (số dòng đã đổi thì dấu cũ không còn đáng tin).
+    static final int ERROR_COLOR = 0xFFFF1744;
+    private int errorLine = -1;            // chỉ số dòng thật (từ 0), -1 = không có
+    private Runnable onErrorCleared;
+    private Paint errorPaint;
+    private final RectF errorBox = new RectF();
+
     public LineNumberEditText(Context c) {
         super(c);
         init();
@@ -109,6 +117,7 @@ public class LineNumberEditText extends EditText {
         linePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         lineBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         lineBorderPaint.setStyle(Paint.Style.STROKE);
+        errorPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         ViewConfiguration vc = ViewConfiguration.get(getContext());
         minFling = vc.getScaledMinimumFlingVelocity();
         maxFling = vc.getScaledMaximumFlingVelocity();
@@ -133,6 +142,22 @@ public class LineNumberEditText extends EditText {
         currentLineBorder = border;
         currentLineAccent = accent;
         invalidate();
+    }
+
+    /** Đánh dấu dòng lỗi (chỉ số dòng thật từ 0); -1 để bỏ đánh dấu. */
+    void setErrorLine(int line0) {
+        if (line0 == errorLine) return;
+        errorLine = line0;
+        invalidate();
+    }
+
+    int getErrorLine() {
+        return errorLine;
+    }
+
+    /** Được gọi khi dấu lỗi tự mất vì văn bản bị sửa. */
+    void setOnErrorCleared(Runnable r) {
+        onErrorCleared = r;
     }
 
     void setFastScrollEnabled(boolean on) {
@@ -246,6 +271,10 @@ public class LineNumberEditText extends EditText {
         // Hàm này bị gọi ngay trong constructor của TextView, lúc các trường của lớp này chưa được
         // khởi tạo (index còn null) — không kiểm tra thì app sập ngay khi dựng giao diện.
         if (index == null) return;
+        if (errorLine >= 0) {
+            errorLine = -1;
+            if (onErrorCleared != null) onErrorCleared.run();
+        }
         // Chỉ cập nhật phần bị đổi (không quét lại cả văn bản mỗi lần gõ).
         index.change(text, start, before, after);
         if (showNumbers && paint != null) {
@@ -597,7 +626,8 @@ public class LineNumberEditText extends EditText {
         if (highlightLine && pre != null && !draggingThumb) {
             int sel = getSelectionStart();
             CharSequence src = pre.getText();
-            if (sel >= 0 && sel == getSelectionEnd() && sel <= src.length()) {
+            if (sel >= 0 && sel == getSelectionEnd() && sel <= src.length()
+                    && !(errorLine >= 0 && lineOfOffset(sel) == errorLine)) {
                 // Khi tự xuống dòng, một dòng thật bị cắt thành nhiều hàng hiển thị: khung phải bao trọn cả dòng đó
                 // (đi lên/xuống theo ranh giới '\n', chỉ trong vùng nhìn thấy ±1 hàng nên dòng khổng lồ không tốn công).
                 int count = pre.getLineCount();
@@ -634,8 +664,55 @@ public class LineNumberEditText extends EditText {
             }
         }
         if (showNumbers) drawGutter(canvas, layout);
+        if (errorLine >= 0) drawErrorFrame(canvas, layout);
         drawThumb(canvas);
         drawHThumb(canvas);
+    }
+
+    /**
+     * Khung đỏ bo góc 6dp (nền đỏ nhạt 20%, viền 2dp) bao trọn dòng lỗi: từ cột số dòng qua hết hàng code, gồm mọi hàng
+     * hiển thị của dòng đó khi tự xuống dòng. Vẽ sau cùng nên phủ cả cột số dòng; nền trong suốt nên chữ vẫn đọc được.
+     */
+    private void drawErrorFrame(Canvas canvas, Layout layout) {
+        int total = totalLines();
+        CharSequence text = getText();
+        if (errorLine >= total || text.length() == 0 && errorLine > 0) return;
+        int start = Math.min(offsetOfLine(errorLine), text.length());
+        int endOff = errorLine + 1 < total ? offsetOfLine(errorLine + 1) - 1 : text.length();
+        endOff = Math.max(start, Math.min(endOff, text.length()));
+        int r0 = layout.getLineForOffset(start);
+        int r1 = layout.getLineForOffset(endOff);
+        int off = getExtendedPaddingTop();
+        int top = layout.getLineTop(r0) + off;
+        int bottom = layout.getLineBottom(r1) + off;
+        if (bottom < getScrollY() || top > getScrollY() + getHeight()) return; // ngoài vùng nhìn thấy
+        float sx = getScrollX();
+        float radius = 6 * density;
+        float stroke = 2 * density;
+        errorBox.set(sx + 2 * density, top + density, sx + getWidth() - 4 * density, bottom - density);
+        errorPaint.setStyle(Paint.Style.FILL);
+        errorPaint.setColor((ERROR_COLOR & 0x00FFFFFF) | 0x33000000);
+        canvas.drawRoundRect(errorBox, radius, radius, errorPaint);
+        errorPaint.setStyle(Paint.Style.STROKE);
+        errorPaint.setStrokeWidth(stroke);
+        errorPaint.setColor(ERROR_COLOR);
+        errorBox.inset(stroke / 2f, stroke / 2f); // nét vẽ nằm trọn trong khung
+        canvas.drawRoundRect(errorBox, radius, radius, errorPaint);
+    }
+
+    /** Số dòng lỗi: to hơn 1,2 lần, đậm, đỏ; có dấu "!" bên trái số nếu cột số dòng còn chỗ. */
+    private void drawErrorNumber(Canvas canvas, int number, float right, float baseline, float sx) {
+        paint.setTextSize(getTextSize() * 1.2f);
+        paint.setFakeBoldText(true);
+        paint.setColor(ERROR_COLOR);
+        String num = String.valueOf(number);
+        canvas.drawText(num, right, baseline, paint);
+        float w = paint.measureText(num);
+        float ex = paint.measureText("!");
+        float exRight = right - w - density;
+        if (exRight - ex >= sx + density) canvas.drawText("!", exRight, baseline, paint);
+        paint.setTextSize(getTextSize());
+        paint.setFakeBoldText(false);
     }
 
     /** Nền bo góc 6dp + vành viền 1,2dp + vạch nhấn 3,5dp sát cột số dòng; nằm dưới chữ nên không che code. */
@@ -702,6 +779,10 @@ public class LineNumberEditText extends EditText {
             boolean startsLogicalLine = s == 0 || text.charAt(s - 1) == '\n';
             if (startsLogicalLine) {
                 int ln = lineOfOffset(s);
+                if (ln == errorLine) {
+                    drawErrorNumber(canvas, ln + 1, numRight, layout.getLineBaseline(i) + offsetY, sx);
+                    continue;
+                }
                 paint.setColor(ln == caretLogical ? bright : dim);
                 canvas.drawText(String.valueOf(ln + 1), numRight, layout.getLineBaseline(i) + offsetY, paint);
             }
