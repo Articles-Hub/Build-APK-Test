@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">Строковый литерал, начатый в строке %1$d, не закрыт.</string>
     <string name="err_unclosed_comment">Блочный комментарий, начатый в строке %1$d, не закрыт.</string>
     <string name="err_return_last">`return` в строке %1$d должен быть последним оператором блока, но после него идёт строка %2$d.</string>
+    <string name="web_reload">Обновить</string>
+    <string name="web_vp_phone">Телефон</string>
+    <string name="web_vp_tablet">Планшет</string>
+    <string name="web_vp_desktop">Компьютер</string>
+    <string name="web_console">Консоль</string>
+    <string name="web_console_ok">Ошибок нет</string>
+    <string name="web_clear">Очистить</string>
+    <string name="web_log_empty">Пока ничего не записано. Ошибки и предупреждения JavaScript появятся здесь.</string>
+    <string name="web_missing">Файл не найден: %1$s</string>
+    <string name="web_no_viewport">Нет тега meta viewport, поэтому на настоящем телефоне эта страница отобразится уменьшенной.</string>
+    <string name="web_jump_failed">Не удалось открыть этот файл в редакторе</string>
+    <string name="css_err_comment">Есть комментарий, который нигде не закрыт (не хватает */)</string>
+    <string name="css_err_string">У строки нет закрывающей кавычки</string>
+    <string name="css_err_close">Лишняя } — нет открытого блока, который можно закрыть</string>
+    <string name="css_err_block">У блока нет закрывающей }</string>
+    <string name="css_err_paren">Не хватает `%1$s` для `%2$s`, открытой здесь</string>
+    <string name="css_err_semi">Не хватает ; после `%1$s`: браузер отбрасывает обе декларации</string>
+    <string name="css_err_colon">Не хватает : после `%1$s`</string>
+    <string name="css_err_slash">// — не комментарий CSS, используйте /* ... */</string>
+    <string name="css_err_nested">Этот комментарий поглощает ещё один /* — скорее всего, где-то не хватает */</string>
+    <string name="css_err_prop">`%1$s` — не свойство CSS. Возможно, вы имели в виду `%2$s`?</string>
+    <string name="web_crashed">Страница аварийно завершилась или ей не хватило памяти, поэтому просмотр закрыт.</string>
 </resources>

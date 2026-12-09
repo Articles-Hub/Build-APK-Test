@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">สตริงที่เริ่มในบรรทัด %1$d ไม่ได้ถูกปิด</string>
     <string name="err_unclosed_comment">คอมเมนต์แบบบล็อกที่เริ่มในบรรทัด %1$d ไม่ได้ถูกปิด</string>
     <string name="err_return_last">`return` ในบรรทัด %1$d ต้องเป็นคำสั่งสุดท้ายของบล็อก แต่ยังมีบรรทัด %2$d ตามหลังอยู่</string>
+    <string name="web_reload">โหลดใหม่</string>
+    <string name="web_vp_phone">โทรศัพท์</string>
+    <string name="web_vp_tablet">แท็บเล็ต</string>
+    <string name="web_vp_desktop">เดสก์ท็อป</string>
+    <string name="web_console">คอนโซล</string>
+    <string name="web_console_ok">ไม่มีข้อผิดพลาด</string>
+    <string name="web_clear">ล้าง</string>
+    <string name="web_log_empty">ยังไม่มีการบันทึก ข้อผิดพลาดและคำเตือนของ JavaScript จะแสดงที่นี่</string>
+    <string name="web_missing">ไม่พบไฟล์: %1$s</string>
+    <string name="web_no_viewport">ไม่มีแท็ก meta viewport บนโทรศัพท์จริงหน้านี้จึงจะแสดงผลแบบย่อ</string>
+    <string name="web_jump_failed">เปิดไฟล์นั้นในตัวแก้ไขไม่ได้</string>
+    <string name="css_err_comment">มีคอมเมนต์ที่ไม่เคยถูกปิด (ขาด */)</string>
+    <string name="css_err_string">มีสตริงที่ไม่มีเครื่องหมายคำพูดปิด</string>
+    <string name="css_err_close">มี } เกิน — ไม่มีบล็อกที่เปิดอยู่ให้ปิด</string>
+    <string name="css_err_block">มีบล็อกที่ขาด } ปิด</string>
+    <string name="css_err_paren">ขาด `%1$s` สำหรับ `%2$s` ที่เปิดไว้ตรงนี้</string>
+    <string name="css_err_semi">ขาด ; หลัง `%1$s` — เบราว์เซอร์จะทิ้งทั้งสองการประกาศ</string>
+    <string name="css_err_colon">ขาด : หลัง `%1$s`</string>
+    <string name="css_err_slash">// ไม่ใช่คอมเมนต์ของ CSS — ให้ใช้ /* ... */</string>
+    <string name="css_err_nested">คอมเมนต์นี้กลืน /* อีกอันไป — น่าจะมี */ หายไปที่ไหนสักแห่ง</string>
+    <string name="css_err_prop">`%1$s` ไม่ใช่คุณสมบัติของ CSS — คุณหมายถึง `%2$s` หรือไม่?</string>
+    <string name="web_crashed">หน้าเว็บขัดข้องหรือหน่วยความจำไม่พอ จึงปิดตัวอย่างแล้ว</string>
 </resources>

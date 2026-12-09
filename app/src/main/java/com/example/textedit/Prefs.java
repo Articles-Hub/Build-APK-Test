@@ -52,6 +52,7 @@ final class Prefs {
     static final String HIDDEN = "fb_hidden";           // hiện file ẩn trong trình duyệt file
     static final String MINIBAR = "minibar_items";      // danh sách nút Mini Bar do người dùng tuỳ biến (MiniBar.encode)
     static final String DRAFTS = "drafts_backup";       // sao lưu bản nháp chưa lưu ra Workspace (mặc định bật)
+    static final String WEB_VIEWPORT = "web_viewport";  // khung xem trang web ảo: 0 điện thoại, 1 máy tính bảng, 2 máy tính
     static final String TEXT_ONLY = "fb_text_only";     // chỉ hiện tệp văn bản/mã nguồn, ẩn thư mục rác (mặc định bật)
 
     static final int DEFAULT_FONT_SIZE = 14;

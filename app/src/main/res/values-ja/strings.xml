@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">%1$d 行目から始まる文字列が閉じられていません。</string>
     <string name="err_unclosed_comment">%1$d 行目から始まるブロックコメントが閉じられていません。</string>
     <string name="err_return_last">%1$d 行目の `return` はブロックの最後の文でなければなりませんが、%2$d 行目がその後に続いています。</string>
+    <string name="web_reload">再読み込み</string>
+    <string name="web_vp_phone">スマートフォン</string>
+    <string name="web_vp_tablet">タブレット</string>
+    <string name="web_vp_desktop">デスクトップ</string>
+    <string name="web_console">コンソール</string>
+    <string name="web_console_ok">エラーなし</string>
+    <string name="web_clear">クリア</string>
+    <string name="web_log_empty">まだ何も記録されていません。JavaScript のエラーと警告はここに表示されます。</string>
+    <string name="web_missing">ファイルが見つかりません: %1$s</string>
+    <string name="web_no_viewport">meta viewport タグがないため、実際のスマートフォンではこのページが縮小表示されます。</string>
+    <string name="web_jump_failed">そのファイルをエディターで開けませんでした</string>
+    <string name="css_err_comment">閉じられていないコメントがあります（*/ がありません）</string>
+    <string name="css_err_string">閉じ引用符のない文字列があります</string>
+    <string name="css_err_close">余分な } があります。閉じるべき開いたブロックがありません</string>
+    <string name="css_err_block">閉じる } がないブロックがあります</string>
+    <string name="css_err_paren">ここで開いた `%2$s` に対応する `%1$s` がありません</string>
+    <string name="css_err_semi">`%1$s` の後に ; がありません。ブラウザーは 2 つの宣言を両方とも無視します</string>
+    <string name="css_err_colon">`%1$s` の後に : がありません</string>
+    <string name="css_err_slash">// は CSS のコメントではありません。/* ... */ を使ってください</string>
+    <string name="css_err_nested">このコメントは別の /* を飲み込んでいます。どこかで */ が抜けている可能性があります</string>
+    <string name="css_err_prop">`%1$s` は CSS のプロパティではありません。`%2$s` のことですか？</string>
+    <string name="web_crashed">ページがクラッシュしたかメモリ不足になったため、プレビューを閉じました。</string>
 </resources>

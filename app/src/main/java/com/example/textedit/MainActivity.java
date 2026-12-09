@@ -74,8 +74,10 @@ import java.nio.charset.Charset;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -2226,16 +2228,23 @@ public class MainActivity extends Activity {
 
     /** Đọc file ở luồng nền, nhận diện bảng mã, rồi mở trong một thẻ mới. */
     private void openBackend(final Backend b) {
+        openBackend(b, null);
+    }
+
+    /** Như trên; afterOpen chạy (ở luồng giao diện) khi tệp đã hiện trong ô soạn thảo, kể cả khi nó vốn đã mở sẵn. */
+    private void openBackend(final Backend b, final Runnable afterOpen) {
         for (int i = 0; i < sDocs.size(); i++) {
             Backend ob = sDocs.get(i).backend;
             if (ob instanceof Backends.Saf && b instanceof Backends.Saf
                     && ((Backends.Saf) ob).uri.equals(((Backends.Saf) b).uri)) {
                 switchTo(i);
+                if (afterOpen != null) afterOpen.run();
                 return;
             }
             if (ob instanceof Backends.Local && b instanceof Backends.Local
                     && ((Backends.Local) ob).file.equals(((Backends.Local) b).file)) {
                 switchTo(i);
+                if (afterOpen != null) afterOpen.run();
                 return;
             }
         }
@@ -2269,6 +2278,7 @@ public class MainActivity extends Activity {
                 Recent.add(MainActivity.this, b);
                 addDoc(d);
                 refreshDrawer();
+                if (afterOpen != null) afterOpen.run();
             }
         });
     }
@@ -2805,8 +2815,9 @@ public class MainActivity extends Activity {
         }
         Lang l = cur().lang();
         String text = editor.getText().toString();
-        if (l.kind == Lang.HTML) PreviewDialog.showHtml(this, text, dark);
-        else if (l.kind == Lang.CSS) PreviewDialog.showAsset(this, "css", text, dark);
+        if (l.kind == Lang.HTML && !ext(cur().fileName()).equals("svg")) runWebSandbox();   // trang web ảo: localhost, 3 khung, Console
+        else if (l.kind == Lang.CSS) runWebSandbox();
+        else if (l.kind == Lang.HTML) PreviewDialog.showHtml(this, text, dark);              // SVG: chỉ xem hình
         else PreviewDialog.showAsset(this, l.adoc ? "adoc" : "md", text, dark);
     }
 
@@ -2871,14 +2882,92 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Chạy tài liệu như HTML / CSS / JS: JS chạy trong khung riêng, CSS xem như tờ kiểu, còn lại hiện như trang web. */
+    /** Chạy tài liệu như HTML / CSS / JS: JS chạy trong khung riêng, còn HTML và CSS mở trong trang web ảo. */
     private void runAsWeb() {
-        Lang l = cur().lang();
         String e = ext(cur().fileName());
-        String text = editor.getText().toString();
-        if (e.equals("js") || e.equals("mjs")) PreviewDialog.runJs(this, text);
-        else if (l != null && l.kind == Lang.CSS) PreviewDialog.showAsset(this, "css", text, dark);
-        else PreviewDialog.showHtml(this, text, dark);
+        if (e.equals("js") || e.equals("mjs")) PreviewDialog.runJs(this, editor.getText().toString());
+        else runWebSandbox();
+    }
+
+    /**
+     * Mở trang web ảo (http://localhost:8080/...) cho tài liệu hiện tại. Nội dung đang soạn — kể cả chưa lưu — và các thẻ
+     * khác cùng thư mục được phục vụ từ bộ nhớ; tệp đi kèm (css, js, ảnh) đọc từ thư mục chứa tệp.
+     */
+    private void runWebSandbox() {
+        final Doc doc = cur();
+        Lang l = doc.lang();
+        final String name = doc.fileName();
+        final boolean css = (l != null && l.kind == Lang.CSS) || ext(name).equals("css");
+        final String text = textOf(doc);
+        final File file = doc.backend instanceof Backends.Local ? ((Backends.Local) doc.backend).file : null;
+        final Map<File, String> open = new HashMap<File, String>();
+        for (Doc o : sDocs) {
+            if (o != doc && o.backend instanceof Backends.Local && o.text != null) {
+                open.put(((Backends.Local) o.backend).file, o.text);
+            }
+        }
+        Net.run(new Net.Task<VirtualSite>() {
+            @Override
+            public VirtualSite call() throws Exception {
+                return css ? VirtualSite.css(file, name, text, open) : VirtualSite.html(file, name, text, open);
+            }
+        }, new Net.Done<VirtualSite>() {
+            @Override
+            public void done(final VirtualSite site, Exception err) {
+                if (isDestroyed() || isFinishing()) return;
+                if (err != null || site == null) {
+                    Toast.makeText(MainActivity.this, String.valueOf(err == null ? "?" : err.getMessage()), Toast.LENGTH_LONG).show();
+                    return;
+                }
+                WebSandboxDialog.show(MainActivity.this, site, new WebSandboxDialog.Listener() {
+                    @Override
+                    public void onJump(String rel, int line, String message) {
+                        jumpToWebError(site, doc, rel, line, message);
+                    }
+                });
+            }
+        });
+    }
+
+    /** Từ Console của trang web ảo nhảy về dòng lỗi: tài liệu đang chạy, thẻ khác đang mở, hoặc tệp cùng thư mục. */
+    private void jumpToWebError(VirtualSite site, Doc origin, String rel, int line, final String message) {
+        final int ln = Math.max(1, line);
+        final String text = getString(R.string.err_raw, message, ln);
+        if (rel == null || rel.equals(site.selfRel)) {
+            int i = sDocs.indexOf(origin);
+            if (i >= 0) switchTo(i);
+            showIssueText(text, ln);
+            return;
+        }
+        // Tệp khác trong thư mục (script.js, style.css...): đang mở thì chuyển tới, chưa mở thì mở rồi mới nhảy.
+        File f = site.resolve(rel);
+        if (f == null || !f.isFile()) {
+            Toast.makeText(this, R.string.web_jump_failed, Toast.LENGTH_LONG).show();
+            return;
+        }
+        for (int i = 0; i < sDocs.size(); i++) {
+            Backend b = sDocs.get(i).backend;
+            if (b instanceof Backends.Local && sameFile(((Backends.Local) b).file, f)) {
+                switchTo(i);
+                showIssueText(text, ln);
+                return;
+            }
+        }
+        openBackend(new Backends.Local(f), new Runnable() {
+            @Override
+            public void run() {
+                showIssueText(text, ln);
+            }
+        });
+    }
+
+    /** Hai đường dẫn cùng trỏ tới một tệp (kể cả qua liên kết như /sdcard -> /storage/emulated/0). */
+    private static boolean sameFile(File a, File b) {
+        try {
+            return a.getCanonicalFile().equals(b.getCanonicalFile());
+        } catch (IOException e) {
+            return a.equals(b);
+        }
     }
 
     // ---------- Kiểm tra lỗi ----------
@@ -2914,8 +3003,13 @@ public class MainActivity extends Activity {
 
     /** Hiện lỗi: đánh dấu đỏ dòng lỗi trong ô soạn thảo, mở thanh lỗi nổi và đưa con trỏ cùng màn hình tới dòng đó. */
     private void showIssue(CodeChecker.Issue is) {
-        final int line = Math.max(1, Math.min(is.line, editor.totalLines()));
-        errorText.setText(issueText(is));
+        showIssueText(issueText(is), is.line);
+    }
+
+    /** Như trên nhưng cho một lỗi bất kỳ (chữ + số dòng), dùng cho cả lỗi từ Console của trang web ảo. */
+    private void showIssueText(String text, int rawLine) {
+        final int line = Math.max(1, Math.min(rawLine, editor.totalLines()));
+        errorText.setText(text);
         errorGo.setText(getString(R.string.err_go_line, line));
         errorGo.setOnClickListener(new View.OnClickListener() {
             @Override

@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">%1$d번째 줄에서 시작한 문자열이 닫히지 않았습니다.</string>
     <string name="err_unclosed_comment">%1$d번째 줄에서 시작한 블록 주석이 닫히지 않았습니다.</string>
     <string name="err_return_last">%1$d번째 줄의 `return`은 블록의 마지막 문장이어야 하지만 그 뒤에 %2$d번째 줄이 있습니다.</string>
+    <string name="web_reload">새로고침</string>
+    <string name="web_vp_phone">휴대폰</string>
+    <string name="web_vp_tablet">태블릿</string>
+    <string name="web_vp_desktop">데스크톱</string>
+    <string name="web_console">콘솔</string>
+    <string name="web_console_ok">오류 없음</string>
+    <string name="web_clear">지우기</string>
+    <string name="web_log_empty">아직 기록된 내용이 없습니다. JavaScript 오류와 경고가 여기에 표시됩니다.</string>
+    <string name="web_missing">파일을 찾을 수 없음: %1$s</string>
+    <string name="web_no_viewport">meta viewport 태그가 없어서 실제 휴대폰에서는 이 페이지가 축소되어 표시됩니다.</string>
+    <string name="web_jump_failed">해당 파일을 편집기에서 열 수 없습니다</string>
+    <string name="css_err_comment">닫히지 않은 주석이 있습니다 (*/ 누락)</string>
+    <string name="css_err_string">닫는 따옴표가 없는 문자열이 있습니다</string>
+    <string name="css_err_close">불필요한 } 입니다. 닫을 열린 블록이 없습니다</string>
+    <string name="css_err_block">닫는 }가 없는 블록이 있습니다</string>
+    <string name="css_err_paren">여기서 연 `%2$s`에 대응하는 `%1$s`가 없습니다</string>
+    <string name="css_err_semi">`%1$s` 뒤에 ;가 없습니다. 브라우저가 두 선언을 모두 무시합니다</string>
+    <string name="css_err_colon">`%1$s` 뒤에 :가 없습니다</string>
+    <string name="css_err_slash">//는 CSS 주석이 아닙니다. /* ... */를 사용하세요</string>
+    <string name="css_err_nested">이 주석이 다른 /*를 삼키고 있습니다. 어딘가에 */가 빠진 것 같습니다</string>
+    <string name="css_err_prop">`%1$s`은(는) CSS 속성이 아닙니다. `%2$s`을(를) 말씀하신 건가요?</string>
+    <string name="web_crashed">페이지가 충돌했거나 메모리가 부족해 미리보기를 닫았습니다.</string>
 </resources>

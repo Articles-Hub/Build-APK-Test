@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">Die in Zeile %1$d beginnende Zeichenkette wird nicht geschlossen.</string>
     <string name="err_unclosed_comment">Der in Zeile %1$d beginnende Blockkommentar wird nicht geschlossen.</string>
     <string name="err_return_last">`return` in Zeile %1$d muss die letzte Anweisung seines Blocks sein, aber danach folgt Zeile %2$d.</string>
+    <string name="web_reload">Neu laden</string>
+    <string name="web_vp_phone">Smartphone</string>
+    <string name="web_vp_tablet">Tablet</string>
+    <string name="web_vp_desktop">Desktop</string>
+    <string name="web_console">Konsole</string>
+    <string name="web_console_ok">Keine Fehler</string>
+    <string name="web_clear">Leeren</string>
+    <string name="web_log_empty">Noch nichts protokolliert. JavaScript-Fehler und -Warnungen erscheinen hier.</string>
+    <string name="web_missing">Datei nicht gefunden: %1$s</string>
+    <string name="web_no_viewport">Es fehlt das Meta-Viewport-Tag, daher würde ein echtes Smartphone diese Seite verkleinert anzeigen.</string>
+    <string name="web_jump_failed">Diese Datei konnte nicht im Editor geöffnet werden</string>
+    <string name="css_err_comment">Ein Kommentar wird nie geschlossen (es fehlt */)</string>
+    <string name="css_err_string">Einer Zeichenkette fehlt das schließende Anführungszeichen</string>
+    <string name="css_err_close">Überzähliges } – es gibt keinen offenen Block, der geschlossen werden könnte</string>
+    <string name="css_err_block">Einem Block fehlt das schließende }</string>
+    <string name="css_err_paren">Es fehlt `%1$s` für das hier geöffnete `%2$s`</string>
+    <string name="css_err_semi">Es fehlt ; nach `%1$s` – der Browser verwirft beide Deklarationen</string>
+    <string name="css_err_colon">Es fehlt : nach `%1$s`</string>
+    <string name="css_err_slash">// ist kein CSS-Kommentar – verwende /* ... */</string>
+    <string name="css_err_nested">Dieser Kommentar verschluckt ein weiteres /* – vermutlich fehlt irgendwo ein */</string>
+    <string name="css_err_prop">`%1$s` ist keine CSS-Eigenschaft – meintest du `%2$s`?</string>
+    <string name="web_crashed">Die Seite ist abgestürzt oder hatte zu wenig Speicher, daher wurde die Vorschau geschlossen.</string>
 </resources>

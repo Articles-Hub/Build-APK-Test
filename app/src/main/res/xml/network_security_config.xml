@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trang web ảo chạy ở http://localhost:8080 (máy chủ nằm trong bộ nhớ, không mở cổng thật). Chỉ hai máy chủ nội bộ này
+     được dùng HTTP thuần; mọi địa chỉ khác vẫn theo mặc định của Android (bắt buộc HTTPS). -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">localhost</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+    </domain-config>
+</network-security-config>

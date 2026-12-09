@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">The string that starts at line %1$d is not closed.</string>
     <string name="err_unclosed_comment">The block comment that starts at line %1$d is not closed.</string>
     <string name="err_return_last">`return` at line %1$d must be the last statement of its block, but line %2$d comes after it.</string>
+    <string name="web_reload">Reload</string>
+    <string name="web_vp_phone">Phone</string>
+    <string name="web_vp_tablet">Tablet</string>
+    <string name="web_vp_desktop">Desktop</string>
+    <string name="web_console">Console</string>
+    <string name="web_console_ok">No errors</string>
+    <string name="web_clear">Clear</string>
+    <string name="web_log_empty">Nothing logged yet. JavaScript errors and warnings will appear here.</string>
+    <string name="web_missing">File not found: %1$s</string>
+    <string name="web_no_viewport">No meta viewport tag found, so a real phone would show this page zoomed out.</string>
+    <string name="web_jump_failed">That file could not be opened in the editor</string>
+    <string name="css_err_comment">A comment is never closed (missing */)</string>
+    <string name="css_err_string">A string is missing its closing quote</string>
+    <string name="css_err_close">Extra } — there is no open block to close</string>
+    <string name="css_err_block">A block is missing its closing }</string>
+    <string name="css_err_paren">Missing `%1$s` for the `%2$s` opened here</string>
+    <string name="css_err_semi">Missing ; after `%1$s` — the browser drops both declarations</string>
+    <string name="css_err_colon">Missing : after `%1$s`</string>
+    <string name="css_err_slash">// is not a CSS comment — use /* ... */</string>
+    <string name="css_err_nested">This comment swallows another /* — a */ is probably missing somewhere</string>
+    <string name="css_err_prop">`%1$s` is not a CSS property — did you mean `%2$s`?</string>
+    <string name="web_crashed">The page crashed or ran out of memory, so the preview was closed.</string>
 </resources>

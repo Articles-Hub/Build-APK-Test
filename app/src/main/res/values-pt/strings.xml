@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">A string que começa na linha %1$d não está fechada.</string>
     <string name="err_unclosed_comment">O comentário de bloco que começa na linha %1$d não está fechado.</string>
     <string name="err_return_last">`return` na linha %1$d deve ser a última instrução do seu bloco, mas a linha %2$d vem depois.</string>
+    <string name="web_reload">Recarregar</string>
+    <string name="web_vp_phone">Celular</string>
+    <string name="web_vp_tablet">Tablet</string>
+    <string name="web_vp_desktop">Computador</string>
+    <string name="web_console">Console</string>
+    <string name="web_console_ok">Sem erros</string>
+    <string name="web_clear">Limpar</string>
+    <string name="web_log_empty">Nada registrado ainda. Erros e avisos de JavaScript aparecerão aqui.</string>
+    <string name="web_missing">Arquivo não encontrado: %1$s</string>
+    <string name="web_no_viewport">Não há tag meta viewport, então em um celular real esta página apareceria reduzida.</string>
+    <string name="web_jump_failed">Não foi possível abrir esse arquivo no editor</string>
+    <string name="css_err_comment">Há um comentário que nunca é fechado (falta */)</string>
+    <string name="css_err_string">Uma string está sem a aspa de fechamento</string>
+    <string name="css_err_close">} sobrando: não há nenhum bloco aberto para fechar</string>
+    <string name="css_err_block">Um bloco está sem o } de fechamento</string>
+    <string name="css_err_paren">Falta `%1$s` para o `%2$s` aberto aqui</string>
+    <string name="css_err_semi">Falta ; depois de `%1$s`: o navegador descarta as duas declarações</string>
+    <string name="css_err_colon">Falta : depois de `%1$s`</string>
+    <string name="css_err_slash">// não é comentário CSS: use /* ... */</string>
+    <string name="css_err_nested">Este comentário engole outro /*: provavelmente falta um */ em algum lugar</string>
+    <string name="css_err_prop">`%1$s` não é uma propriedade CSS: você quis dizer `%2$s`?</string>
+    <string name="web_crashed">A página travou ou ficou sem memória, então a visualização foi fechada.</string>
 </resources>

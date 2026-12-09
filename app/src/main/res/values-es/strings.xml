@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">La cadena que empieza en la línea %1$d no está cerrada.</string>
     <string name="err_unclosed_comment">El comentario de bloque que empieza en la línea %1$d no está cerrado.</string>
     <string name="err_return_last">`return` en la línea %1$d debe ser la última instrucción de su bloque, pero la línea %2$d va después.</string>
+    <string name="web_reload">Recargar</string>
+    <string name="web_vp_phone">Teléfono</string>
+    <string name="web_vp_tablet">Tableta</string>
+    <string name="web_vp_desktop">Escritorio</string>
+    <string name="web_console">Consola</string>
+    <string name="web_console_ok">Sin errores</string>
+    <string name="web_clear">Borrar</string>
+    <string name="web_log_empty">Aún no hay nada registrado. Los errores y avisos de JavaScript aparecerán aquí.</string>
+    <string name="web_missing">Archivo no encontrado: %1$s</string>
+    <string name="web_no_viewport">No hay etiqueta meta viewport, así que en un teléfono real esta página se vería reducida.</string>
+    <string name="web_jump_failed">No se pudo abrir ese archivo en el editor</string>
+    <string name="css_err_comment">Hay un comentario que nunca se cierra (falta */)</string>
+    <string name="css_err_string">Una cadena no tiene la comilla de cierre</string>
+    <string name="css_err_close">} de más: no hay ningún bloque abierto que cerrar</string>
+    <string name="css_err_block">A un bloque le falta la } de cierre</string>
+    <string name="css_err_paren">Falta `%1$s` para el `%2$s` abierto aquí</string>
+    <string name="css_err_semi">Falta ; después de `%1$s`: el navegador descarta las dos declaraciones</string>
+    <string name="css_err_colon">Falta : después de `%1$s`</string>
+    <string name="css_err_slash">// no es un comentario de CSS: usa /* ... */</string>
+    <string name="css_err_nested">Este comentario se traga otro /*: probablemente falta un */ en algún sitio</string>
+    <string name="css_err_prop">`%1$s` no es una propiedad de CSS: ¿querías decir `%2$s`?</string>
+    <string name="web_crashed">La página falló o se quedó sin memoria, así que se cerró la vista previa.</string>
 </resources>

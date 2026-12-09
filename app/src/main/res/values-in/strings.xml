@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">String yang dimulai di baris %1$d tidak ditutup.</string>
     <string name="err_unclosed_comment">Komentar blok yang dimulai di baris %1$d tidak ditutup.</string>
     <string name="err_return_last">`return` di baris %1$d harus menjadi pernyataan terakhir dalam bloknya, tetapi baris %2$d muncul setelahnya.</string>
+    <string name="web_reload">Muat ulang</string>
+    <string name="web_vp_phone">Ponsel</string>
+    <string name="web_vp_tablet">Tablet</string>
+    <string name="web_vp_desktop">Desktop</string>
+    <string name="web_console">Konsol</string>
+    <string name="web_console_ok">Tidak ada kesalahan</string>
+    <string name="web_clear">Hapus</string>
+    <string name="web_log_empty">Belum ada yang dicatat. Kesalahan dan peringatan JavaScript akan muncul di sini.</string>
+    <string name="web_missing">Berkas tidak ditemukan: %1$s</string>
+    <string name="web_no_viewport">Tag meta viewport tidak ada, sehingga di ponsel sungguhan halaman ini akan tampil diperkecil.</string>
+    <string name="web_jump_failed">Berkas itu tidak dapat dibuka di editor</string>
+    <string name="css_err_comment">Ada komentar yang tidak pernah ditutup (kurang */)</string>
+    <string name="css_err_string">Ada string yang tidak memiliki tanda kutip penutup</string>
+    <string name="css_err_close">} berlebih — tidak ada blok terbuka yang bisa ditutup</string>
+    <string name="css_err_block">Ada blok yang kurang } penutupnya</string>
+    <string name="css_err_paren">Kurang `%1$s` untuk `%2$s` yang dibuka di sini</string>
+    <string name="css_err_semi">Kurang ; setelah `%1$s` — peramban membuang kedua deklarasi</string>
+    <string name="css_err_colon">Kurang : setelah `%1$s`</string>
+    <string name="css_err_slash">// bukan komentar CSS — gunakan /* ... */</string>
+    <string name="css_err_nested">Komentar ini menelan /* lainnya — mungkin ada */ yang hilang di suatu tempat</string>
+    <string name="css_err_prop">`%1$s` bukan properti CSS — maksud Anda `%2$s`?</string>
+    <string name="web_crashed">Halaman mengalami error atau kehabisan memori, jadi pratinjau ditutup.</string>
 </resources>

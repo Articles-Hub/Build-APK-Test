@@ -320,4 +320,26 @@
     <string name="err_unclosed_string">La chaîne qui commence à la ligne %1$d n\'est pas fermée.</string>
     <string name="err_unclosed_comment">Le commentaire de bloc qui commence à la ligne %1$d n\'est pas fermé.</string>
     <string name="err_return_last">`return` à la ligne %1$d doit être la dernière instruction de son bloc, mais la ligne %2$d vient après.</string>
+    <string name="web_reload">Recharger</string>
+    <string name="web_vp_phone">Téléphone</string>
+    <string name="web_vp_tablet">Tablette</string>
+    <string name="web_vp_desktop">Ordinateur</string>
+    <string name="web_console">Console</string>
+    <string name="web_console_ok">Aucune erreur</string>
+    <string name="web_clear">Effacer</string>
+    <string name="web_log_empty">Rien n\'a encore été consigné. Les erreurs et avertissements JavaScript s\'afficheront ici.</string>
+    <string name="web_missing">Fichier introuvable : %1$s</string>
+    <string name="web_no_viewport">La balise meta viewport est absente : sur un vrai téléphone, cette page s\'afficherait réduite.</string>
+    <string name="web_jump_failed">Impossible d\'ouvrir ce fichier dans l\'éditeur</string>
+    <string name="css_err_comment">Un commentaire n\'est jamais fermé (il manque */)</string>
+    <string name="css_err_string">Il manque le guillemet fermant d\'une chaîne</string>
+    <string name="css_err_close">} en trop : aucun bloc ouvert à fermer</string>
+    <string name="css_err_block">Il manque le } fermant d\'un bloc</string>
+    <string name="css_err_paren">Il manque `%1$s` pour le `%2$s` ouvert ici</string>
+    <string name="css_err_semi">Il manque ; après `%1$s` : le navigateur ignore les deux déclarations</string>
+    <string name="css_err_colon">Il manque : après `%1$s`</string>
+    <string name="css_err_slash">// n\'est pas un commentaire CSS : utilisez /* ... */</string>
+    <string name="css_err_nested">Ce commentaire avale un autre /* : il manque sans doute un */ quelque part</string>
+    <string name="css_err_prop">`%1$s` n\'est pas une propriété CSS : vouliez-vous dire `%2$s` ?</string>
+    <string name="web_crashed">La page a planté ou manqué de mémoire ; l\'aperçu a donc été fermé.</string>
 </resources>
