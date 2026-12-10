@@ -76,10 +76,18 @@ public class SettingsActivity extends Activity {
     private SharedPreferences p;
     private LinearLayout list;
     private boolean black;
+    private android.app.Dialog previewDialog;   // cửa sổ "Xem thử" đang mở (đóng khi màn hình bị hủy)
 
     @Override
     protected void attachBaseContext(Context base) {
         super.attachBaseContext(Prefs.wrap(base));
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (previewDialog != null && previewDialog.isShowing()) previewDialog.dismiss();
+        previewDialog = null;
+        super.onDestroy();
     }
 
     @Override
@@ -152,6 +160,11 @@ public class SettingsActivity extends Activity {
         toggle(R.string.set_tab_spaces, R.string.dsc_tab_spaces, Prefs.TAB_SPACES, Prefs.DEF_TAB_SPACES);
         toggle(R.string.set_show_ws, R.string.dsc_show_ws, Prefs.SHOW_WS, false);
         toggle(R.string.set_suggest, R.string.dsc_suggest, Prefs.SUGGEST, false);
+        // Thanh công cụ Mini: 11 nút chuẩn kéo đổi chỗ / ẩn hiện; đóng hộp thoại thì dựng lại để cập nhật dòng tóm tắt.
+        row(R.string.set_minibar, getString(R.string.minibar_summary,
+                MiniBar.standardShown(MiniBar.load(p)).size(), MiniBar.STANDARD.length), 0,
+                v -> MiniBarSettingsDialog.show(this, () -> build()));
+        toggle(R.string.set_back_undo, R.string.dsc_back_undo, Prefs.BACK_UNDO, false);
 
         // ----- TỆP VÀ HỆ THỐNG (cái gì thuộc về lưu trữ) -----
         section(R.string.grp_files);
@@ -346,6 +359,13 @@ public class SettingsActivity extends Activity {
         final Switch sw = new Switch(this);
         sw.setChecked(p.getBoolean(key, def));
         sw.setOnCheckedChangeListener((b, checked) -> p.edit().putBoolean(key, checked).apply());
+        if (PreviewScenes.has(key)) {
+            // "⚡ Xem thử" nằm ngay bên trái công tắc: mở cửa sổ mô phỏng hoạt hình BẬT / TẮT của riêng mục này.
+            r.addView(SettingPreviewDialog.createTestButton(this, v -> {
+                if (previewDialog != null && previewDialog.isShowing()) previewDialog.dismiss();
+                previewDialog = SettingPreviewDialog.show(this, key, titleRes, descRes, sw);
+            }));
+        }
         r.addView(sw);
         r.setOnClickListener(v -> sw.toggle());
         list.addView(r);

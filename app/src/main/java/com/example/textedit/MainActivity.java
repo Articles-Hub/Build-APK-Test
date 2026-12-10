@@ -148,6 +148,8 @@ public class MainActivity extends Activity {
     private boolean autoPair = true;
     private boolean tabSpaces = true;
     private boolean restoreEnabled = true;
+    private boolean backUndo;             // Cài đặt → "Hoàn tác bằng nút quay lại": phím Back = Undo khi còn gì để hoàn tác
+    private String miniBuiltSig;          // cấu hình Mini Bar đã dựng (để dựng lại khi đổi ở màn hình Cài đặt)
     private boolean autoSave;
     private int undoState = -1;
     private int pendingCaret = -1;
@@ -537,26 +539,35 @@ public class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setPadding(0, dp(6), 0, dp(6));
 
+        // Icon vector nét 1.8dp (res/drawable/ic_mn_*), một màu cho cả menu; riêng nút chạy nổi màu nhấn xanh lơ.
+        int ink = dark ? 0xFFB0BEC5 : 0xFF546E7A;
+        int accent = dark ? 0xFF00E5FF : 0xFF00838F;
+        boolean web = isWebLang(l, d.fileName());
+        int runIcon = runIsCheck ? R.drawable.ic_mn_luau : web ? R.drawable.ic_mn_web : R.drawable.ic_mn_run;
+        int runInk = runIsCheck || web ? accent : ink;
+
         // Nhóm 1: việc dùng thường xuyên nhất
-        addMenuRow(col, getString(R.string.action_find), -1, () -> showSearch(false));
-        addMenuRow(col, getString(runIsCheck ? R.string.tbs_check : R.string.action_run_menu), -1, () -> runFile());
-        addMenuRow(col, getString(R.string.run_as_menu), -1, () -> showRunAs());
-        addMenuRow(col, getString(R.string.action_goto), -1, () -> gotoLineDialog());
+        addMenuRow(col, R.drawable.ic_mn_search, ink, getString(R.string.action_find), null, -1, () -> showSearch(false));
+        addMenuRow(col, runIcon, runInk, getString(runIsCheck ? R.string.tbs_check : R.string.action_run_menu), null, -1,
+                () -> runFile());
+        addMenuRow(col, R.drawable.ic_mn_runas, ink, getString(R.string.run_as_menu), null, -1, () -> showRunAs());
+        addMenuRow(col, R.drawable.ic_mn_goto, ink, getString(R.string.action_goto), null, -1, () -> gotoLineDialog());
         addMenuDivider(col);
         // Nhóm 2: chế độ hiển thị / khoá (tên khớp với màn hình Cài đặt)
-        addMenuRow(col, getString(R.string.action_wrap), wrap ? 1 : 0, () -> toggleWrap());
-        addMenuRow(col, getString(R.string.action_readonly), d.readOnly ? 1 : 0, () -> toggleReadOnly());
+        addMenuRow(col, R.drawable.ic_mn_wrap, ink, getString(R.string.action_wrap), null, wrap ? 1 : 0, () -> toggleWrap());
+        addMenuRow(col, R.drawable.ic_mn_lock, ink, getString(R.string.action_readonly), null, d.readOnly ? 1 : 0,
+                () -> toggleReadOnly());
         addMenuDivider(col);
-        // Nhóm 3: ngôn ngữ và bảng mã hiện tại hiện luôn trong ngoặc
-        addMenuRow(col, getString(R.string.action_syntax) + " (" + lang + ")", -1, () -> chooseLanguage());
-        addMenuRow(col, getString(R.string.action_encoding) + " (" + d.charsetLabel() + ")", -1,
+        // Nhóm 3: ngôn ngữ và bảng mã hiện tại là thẻ nhỏ ở lề phải
+        addMenuRow(col, R.drawable.ic_mn_syntax, ink, getString(R.string.action_syntax), lang, -1, () -> chooseLanguage());
+        addMenuRow(col, R.drawable.ic_mn_globe, ink, getString(R.string.action_encoding), d.charsetLabel(), -1,
                 () -> showEncodingDialog());
         addMenuDivider(col);
         // Nhóm 4: chèn và tiện ích
-        addMenuRow(col, getString(R.string.action_color), -1, () -> pickColor());
-        addMenuRow(col, getString(R.string.action_timestamp), -1, () -> insertTimestamp());
-        addMenuRow(col, getString(R.string.action_stats), -1, () -> showStats());
-        addMenuRow(col, getString(R.string.action_share), -1, () -> shareText());
+        addMenuRow(col, R.drawable.ic_mn_palette, ink, getString(R.string.action_color), null, -1, () -> pickColor());
+        addMenuRow(col, R.drawable.ic_mn_clock, ink, getString(R.string.action_timestamp), null, -1, () -> insertTimestamp());
+        addMenuRow(col, R.drawable.ic_mn_stats, ink, getString(R.string.action_stats), null, -1, () -> showStats());
+        addMenuRow(col, R.drawable.ic_mn_share, ink, getString(R.string.action_share), null, -1, () -> shareText());
 
         ScrollView sv = new ScrollView(this);
         sv.setVerticalScrollBarEnabled(false);
@@ -580,16 +591,31 @@ public class MainActivity extends Activity {
         else pw.showAtLocation(drawer, Gravity.TOP | Gravity.END, dp(8), dp(80));
     }
 
-    /** Một dòng menu; checked = -1: không có ô chọn, 0: chưa chọn, 1: đã chọn. */
-    private void addMenuRow(LinearLayout col, CharSequence label, int checked, final Runnable action) {
+    /** Tệp web: HTML (không phải XML thường, trừ SVG) hoặc CSS; nút chạy của chúng mở trang web ảo. */
+    private static boolean isWebLang(Lang l, String fileName) {
+        if (l == null) return false;
+        return l.kind == Lang.CSS || (l.kind == Lang.HTML && (!l.xml || ext(fileName).equals("svg")));
+    }
+
+    /**
+     * Một dòng menu: icon vector bên trái, tên ở giữa, bên phải là thẻ giá trị nhỏ (tag, có thể null) hoặc ô chọn.
+     * checked = -1: không có ô chọn, 0: chưa chọn, 1: đã chọn.
+     */
+    private void addMenuRow(LinearLayout col, int iconRes, int iconColor, CharSequence label, CharSequence tag,
+                            int checked, final Runnable action) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(dp(44));
-        row.setPadding(dp(16), 0, dp(8), 0);
+        row.setPadding(dp(16), 0, dp(10), 0);
         TypedValue ripple = new TypedValue();
         getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
         if (ripple.resourceId != 0) row.setBackgroundResource(ripple.resourceId);
+
+        ImageView ic = new ImageView(this);
+        ic.setImageResource(iconRes);
+        ic.setColorFilter(iconColor);
+        row.addView(ic, new LinearLayout.LayoutParams(dp(20), dp(20)));
 
         TextView t = new TextView(this);
         t.setText(label);
@@ -597,8 +623,29 @@ public class MainActivity extends Activity {
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setPadding(0, 0, dp(12), 0); // paddingEnd 12dp: chữ không đâm vào ô chọn
+        t.setPadding(dp(14), 0, dp(10), 0); // cách icon 14dp, cách thẻ / ô chọn bên phải 10dp
         row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        if (tag != null && tag.length() > 0) {
+            TextView chip = new TextView(this);
+            chip.setText(tag);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            chip.setTypeface(Typeface.MONOSPACE, Typeface.BOLD);
+            chip.setTextColor(dark ? 0xFF80DEEA : 0xFF00796B);
+            chip.setSingleLine(true);
+            chip.setEllipsize(TextUtils.TruncateAt.END);
+            chip.setMaxWidth(dp(104));
+            chip.setPadding(dp(8), dp(2), dp(8), dp(2));
+            GradientDrawable chipBg = new GradientDrawable();
+            chipBg.setColor(dark ? 0x3326A69A : 0x1A009688);
+            chipBg.setCornerRadius(dp(5));
+            chipBg.setStroke(Math.max(1, dp(1)), dark ? 0x5526A69A : 0x33009688);
+            chip.setBackground(chipBg);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            cp.rightMargin = dp(2);
+            row.addView(chip, cp);
+        }
 
         if (checked >= 0) {
             CheckBox cb = new CheckBox(this);
@@ -660,6 +707,12 @@ public class MainActivity extends Activity {
         }
         if (searchPanel.getVisibility() == View.VISIBLE) {
             hideSearch();
+            return;
+        }
+        // Công tắc "Hoàn tác bằng nút quay lại": mỗi lần nhấn lùi một bước; hết bước để lùi (hoặc tệp chỉ đọc) thì Back làm
+        // việc bình thường là thoát / hỏi lưu.
+        if (backUndo && !sDocs.isEmpty() && !cur().readOnly && cur().undo.canUndo()) {
+            undo();
             return;
         }
         if (restoreEnabled) {
@@ -1419,6 +1472,7 @@ public class MainActivity extends Activity {
         Backends.backupBeforeWrite = p.getBoolean(Prefs.BACKUP, false);
         autoSave = p.getBoolean(Prefs.AUTOSAVE, false);
         restoreEnabled = p.getBoolean(Prefs.RESTORE, true);
+        backUndo = p.getBoolean(Prefs.BACK_UNDO, false);
         tabSize = Math.max(1, p.getInt(Prefs.TAB_SIZE, Prefs.DEF_TAB_SIZE));
 
         // Màu các thanh theo giao diện sáng/tối.
@@ -1433,6 +1487,8 @@ public class MainActivity extends Activity {
         tintToolbar(barFg);
         toolbar.setVisibility(p.getBoolean(Prefs.ACTIONS, false) ? View.VISIBLE : View.GONE);
         miniBarScroll.setBackgroundColor(black ? 0xFF000000 : dark ? 0xFF252526 : 0xFFECEFF1);
+        // Đã đổi thứ tự / ẩn hiện nút ở Cài đặt → Thanh công cụ Mini thì dựng lại thanh trước khi tô màu.
+        if (!java.util.Objects.equals(p.getString(Prefs.MINIBAR, null), miniBuiltSig)) buildMiniBar();
         tintMiniBar(barFg);
         miniBarScroll.setVisibility(p.getBoolean(Prefs.ACCESSORY, true) ? View.VISIBLE : View.GONE);
         statusBar.setVisibility(p.getBoolean(Prefs.STATUSBAR, false) ? View.VISIBLE : View.GONE);
@@ -3308,6 +3364,15 @@ public class MainActivity extends Activity {
                 browseLocal(w != null ? w : LocalFiles.primary());
             }
         });
+        // L\u1ED1i t\u1EAFt t\u1EDBi th\u01B0 m\u1EE5c script c\u1EE7a tr\u00ECnh ch\u1EA1y Roblox (Delta, Fluxus) v\u00E0 Download \u2014 ch\u1EC9 hi\u1EC7n th\u01B0 m\u1EE5c \u0111ang c\u00F3.
+        for (final File q : LocalFiles.quickPlaces(this, false)) {
+            drawerItem("\uD83D\uDCC1", q.getName(), fg, new Runnable() {
+                @Override
+                public void run() {
+                    browseLocal(q);
+                }
+            });
+        }
         drawerItem("\uD83D\uDCF1", getString(R.string.drawer_internal), fg, new Runnable() {
             @Override
             public void run() {
@@ -3581,6 +3646,7 @@ public class MainActivity extends Activity {
     private MiniBar.Item miniDraft;       // bản nháp đang sửa, giữ lại trong lúc mở trình chọn ảnh
 
     private void buildMiniBar() {
+        miniBuiltSig = Prefs.get(this).getString(Prefs.MINIBAR, null);
         miniItems = MiniBar.load(Prefs.get(this));
         miniBarContainer.removeAllViews();
         TypedValue ripple = new TypedValue();

@@ -38,6 +38,31 @@ final class LocalFiles {
         }
     }
 
+    /**
+     * Lối tắt tới các thư mục script hay dùng: TextEditWorkspace (nếu withWorkspace), Delta, Fluxus (thư mục của các
+     * trình chạy script Roblox trên bộ nhớ trong) và Download. Chỉ trả về thư mục đang tồn tại; Workspace cần đã được cấp
+     * quyền truy cập bộ nhớ mới tạo/hiện.
+     */
+    static List<File> quickPlaces(Context c, boolean withWorkspace) {
+        ArrayList<File> out = new ArrayList<>();
+        try {
+            if (withWorkspace && hasAccess(c)) {
+                File w = workspace();
+                if (w != null) out.add(w);
+            }
+            File root = primary();
+            for (String n : new String[]{"Delta", "Fluxus"}) {
+                File f = new File(root, n);
+                if (f.isDirectory()) out.add(f);
+            }
+            File dl = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            if (dl != null && dl.isDirectory()) out.add(dl);
+        } catch (RuntimeException ignored) {
+            // không đọc được bộ nhớ thì không có lối tắt
+        }
+        return out;
+    }
+
     /** Thẻ nhớ ngoài / USB (không gồm bộ nhớ trong). */
     static List<File> sdCards(Context c) {
         ArrayList<File> out = new ArrayList<>();

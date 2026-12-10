@@ -102,6 +102,8 @@ final class FileBrowser {
     private int loadToken;
     private LinearLayout crumbRow;
     private HorizontalScrollView crumbScroll;
+    private LinearLayout quickRow;           // hàng lối tắt thư mục (null nếu không có thư mục nào)
+    private final ArrayList<File> quickDirs = new ArrayList<>();
     private ListView listView;
     private TextView emptyView;
     private Button actionButton;
@@ -238,6 +240,39 @@ final class FileBrowser {
         });
         crumbBar.addView(home, new LinearLayout.LayoutParams(dp(48), dp(40)));
         root.addView(crumbBar, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)));
+
+        // --- lối tắt: TextEditWorkspace, Delta, Fluxus, Download (chỉ những thư mục đang có), lướt ngang tự do ---
+        quickDirs.clear();
+        quickDirs.addAll(LocalFiles.quickPlaces(act, true));
+        if (!quickDirs.isEmpty()) {
+            HorizontalScrollView qs = new FlowScrollView(act);
+            qs.setHorizontalScrollBarEnabled(false);
+            qs.setBackgroundColor(crumbBg);
+            quickRow = new LinearLayout(act);
+            quickRow.setOrientation(LinearLayout.HORIZONTAL);
+            quickRow.setGravity(Gravity.CENTER_VERTICAL);
+            quickRow.setPadding(dp(10), dp(1), dp(6), dp(5));
+            for (final File f : quickDirs) {
+                TextView chip = new TextView(act);
+                chip.setText(f.getName());
+                chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+                chip.setSingleLine(true);
+                chip.setGravity(Gravity.CENTER);
+                chip.setPadding(dp(12), 0, dp(12), 0);
+                chip.setTag(f);
+                chip.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        load(f);
+                    }
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(30));
+                lp.rightMargin = dp(8);
+                quickRow.addView(chip, lp);
+            }
+            qs.addView(quickRow, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(36)));
+            root.addView(qs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(36)));
+        }
 
         // --- hàng "← .." lùi ra thư mục cha (chỉ ở hộp thoại Lưu) ---
         if (saveMode) {
@@ -621,9 +656,28 @@ final class FileBrowser {
         pm.show();
     }
 
+    /** Tô nổi lối tắt của thư mục đang xem (hoặc thư mục cha của nó). */
+    private void markQuick() {
+        if (quickRow == null) return;
+        String cur = dir == null ? "" : dir.getAbsolutePath();
+        for (int i = 0; i < quickRow.getChildCount(); i++) {
+            TextView chip = (TextView) quickRow.getChildAt(i);
+            String p = ((File) chip.getTag()).getAbsolutePath();
+            boolean here = cur.equals(p) || cur.startsWith(p + "/");
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setCornerRadius(dp(15));
+            g.setColor(here ? 0x3326A69A : 0x00000000);
+            g.setStroke(Math.max(1, dp(1)), here ? TEAL : (dark ? 0x55FFFFFF : 0x33000000));
+            chip.setBackground(g);
+            chip.setTextColor(here ? TEAL : fg);
+            chip.setTypeface(here ? android.graphics.Typeface.DEFAULT_BOLD : android.graphics.Typeface.DEFAULT);
+        }
+    }
+
     private void refreshAll() {
         adapter.notifyDataSetChanged();
         buildCrumbs();
+        markQuick();
         updateTabs();
         updateFooter();
         if (upRow != null) upRow.setVisibility(dir != null && dir.getParentFile() != null ? View.VISIBLE : View.GONE);

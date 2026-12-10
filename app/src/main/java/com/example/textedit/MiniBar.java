@@ -3,7 +3,12 @@ package com.example.textedit;
 import android.content.SharedPreferences;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Cấu hình thanh Mini Bar: danh sách nút gồm ký hiệu / đoạn code mẫu (TEXT), hành động nhanh (ACTION) và vạch ngăn
@@ -127,6 +132,83 @@ final class MiniBar {
             for (String s : clusters[i]) l.add(text(s));
         }
         return l;
+    }
+
+    // ---------- 11 nút chức năng chuẩn (Cài đặt → Thanh công cụ Mini) ----------
+
+    /** 11 nút của QuickEdit gốc theo thứ tự mặc định; màn hình tùy chỉnh chỉ đổi chỗ / ẩn / hiện các nút này. */
+    static final String[] STANDARD = {OPEN, PASTE, COPY, UNDO, REDO, FIND, LEFT, SAVE, RIGHT, RUN, CLOSE};
+
+    static boolean isStandardCode(String code) {
+        for (String s : STANDARD) if (s.equals(code)) return true;
+        return false;
+    }
+
+    static boolean isStandard(Item it) {
+        return it != null && it.kind == ACTION && isStandardCode(it.value);
+    }
+
+    /**
+     * Thứ tự 11 nút cho màn hình tùy chỉnh: nút đang có trên thanh theo thứ tự xuất hiện (mỗi nút một lần), rồi các
+     * nút đang bị ẩn theo thứ tự mặc định.
+     */
+    static List<String> standardOrder(List<Item> items) {
+        ArrayList<String> out = new ArrayList<>();
+        for (Item it : items) if (isStandard(it) && !out.contains(it.value)) out.add(it.value);
+        for (String s : STANDARD) if (!out.contains(s)) out.add(s);
+        return out;
+    }
+
+    /** Các nút chuẩn đang hiện trên thanh. */
+    static Set<String> standardShown(List<Item> items) {
+        LinkedHashSet<String> out = new LinkedHashSet<>();
+        for (Item it : items) if (isStandard(it)) out.add(it.value);
+        return out;
+    }
+
+    /**
+     * Áp dụng thứ tự và tích chọn của 11 nút chuẩn lên thanh hiện có mà không đụng tới các nút khác (ký hiệu, đoạn
+     * code mẫu, Tab, vạch ngăn): các "chỗ" đang do nút chuẩn chiếm được giữ nguyên vị trí và được điền lại theo thứ tự
+     * mới; thừa chỗ thì bỏ bớt, thiếu chỗ thì chèn thêm ngay sau chỗ cuối (hoặc đầu thanh nếu trước đó ẩn hết). Nhãn
+     * và icon tự chọn của một nút đi theo nút đó khi đổi chỗ.
+     */
+    static List<Item> applyStandard(List<Item> items, List<String> order, Set<String> shown) {
+        HashMap<String, Item> existing = new HashMap<>();
+        for (Item it : items) if (isStandard(it) && !existing.containsKey(it.value)) existing.put(it.value, it);
+        ArrayList<String> eff = new ArrayList<>();
+        for (String c : order) if (isStandardCode(c) && !eff.contains(c)) eff.add(c);
+        for (String c : STANDARD) if (!eff.contains(c)) eff.add(c);
+        ArrayList<Item> want = new ArrayList<>();
+        for (String c : eff) {
+            if (!shown.contains(c)) continue;
+            Item e = existing.get(c);
+            want.add(e != null ? e.copy() : action(c));
+        }
+        ArrayList<Item> out = new ArrayList<>();
+        int next = 0;
+        int after = -1;   // vị trí ngay sau chỗ chuẩn cuối cùng đã điền
+        for (Item it : items) {
+            if (isStandard(it)) {
+                if (next < want.size()) {
+                    out.add(want.get(next++));
+                    after = out.size();
+                }
+            } else {
+                out.add(it.copy());
+            }
+        }
+        if (next < want.size()) {
+            boolean front = after < 0;
+            int at = front ? 0 : after;
+            for (int i = next; i < want.size(); i++) out.add(at++, want.get(i));
+            if (front && at < out.size() && out.get(at).kind != SEP) out.add(at, sep());
+        }
+        return out;
+    }
+
+    /** Đưa 11 nút chuẩn về thứ tự và trạng thái hiện mặc định (nút tự thêm của người dùng giữ nguyên). */
+    static List<Item> resetStandard(List<Item> items) {
+        return applyStandard(items, Arrays.asList(STANDARD), new HashSet<>(Arrays.asList(STANDARD)));
     }
 
     // ---------- Lưu / đọc ----------
