@@ -367,4 +367,5 @@
     <string name="try_close">TUTUP</string>
     <string name="try_on_now">AKTIFKAN SEKARANG</string>
     <string name="try_off_now">NONAKTIFKAN SEKARANG</string>
+    <string name="cancel_full">Batal</string>
 </resources>

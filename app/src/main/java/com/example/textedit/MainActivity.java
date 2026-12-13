@@ -46,6 +46,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 import android.view.inputmethod.InputMethodManager;
@@ -93,13 +94,21 @@ public class MainActivity extends Activity {
     private static final int MENU_INDENT = 9001;
     private static final int MENU_OUTDENT = 9002;
     private static final int MAX_FILE = 12 * 1024 * 1024;
-    private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}\\b|#[0-9a-fA-F]{3}\\b");
 
     /** Các tài liệu sống sót qua recreate() khi đổi giao diện hoặc ngôn ngữ. */
     private static final ArrayList<Doc> sDocs = new ArrayList<>();
     private static int sCur = 0;
 
+    /** Ô soạn thảo của thẻ đang mở (bí danh trỏ vào một phần tử của editors). */
     private LineNumberEditText editor;
+    /**
+     * Mỗi tài liệu đang mở có MỘT ô soạn thảo riêng; đổi thẻ chỉ ẩn/hiện ô nên giữ nguyên dàn chữ, màu cú pháp, vị trí cuộn,
+     * con trỏ — không nạp lại cả file (file 1MB/22 nghìn dòng nạp lại mất vài giây và làm app đứng hình).
+     */
+    private final ArrayList<LineNumberEditText> editors = new ArrayList<>();
+    private static final int MAX_EDITORS = 5;
+    private static final long MAX_EDITOR_CHARS = 4L * 1024 * 1024;
+    private ActionMode.Callback selectionCb;
     private FrameLayout bgRoot;
     private ImageView bgImage;
     private VideoView bgVideo;
@@ -187,7 +196,6 @@ public class MainActivity extends Activity {
     private boolean lastDirty;
     private boolean autoIndent = true;
     private int tabSize = Prefs.DEF_TAB_SIZE;
-    private String hlKey = "";
     private String lastStdin = "";
 
     @Override
@@ -212,7 +220,6 @@ public class MainActivity extends Activity {
         tgWord = (CheckBox) findViewById(R.id.tg_word);
         replaceRow = findViewById(R.id.replace_row);
 
-        editor = (LineNumberEditText) findViewById(R.id.editor);
         bgRoot = (FrameLayout) findViewById(R.id.bg_root);
         bgImage = (ImageView) findViewById(R.id.bg_image);
         bgVideo = (VideoView) findViewById(R.id.bg_video);
@@ -244,29 +251,11 @@ public class MainActivity extends Activity {
         });
         installKeyboardGuard();
 
-        hl = new HighlightController(editor);
-        sh = new SearchHighlighter(editor);
-        editor.setListener(new LineNumberEditText.Listener() {
-            @Override
-            public void onScroll() {
-                hl.onScroll();
-                sh.onScrollChanged();
-            }
-
-            @Override
-            public void onSelection(int selStart, int selEnd) {
-                updateStatus();
-            }
-        });
-        editor.setFilters(new InputFilter[]{readOnlyFilter, autoPairFilter, autoIndentFilter});
         installSelectionMenu();
-        editor.addTextChangedListener(watcher);
-        editor.setOnErrorCleared(new Runnable() {
-            @Override
-            public void run() {
-                errorBar.setVisibility(View.GONE); // văn bản vừa bị sửa: dấu lỗi trong ô soạn thảo đã tự mất
-            }
-        });
+        // Ô soạn thảo đầu tiên (chưa gắn tài liệu); showDoc() gắn tài liệu vào đó. Mỗi thẻ khác có ô riêng (createEditor).
+        editor = createEditor();
+        hl = editor.hl;
+        sh = editor.sh;
 
         buildToolbar();
         buildMiniBar();
@@ -386,6 +375,11 @@ public class MainActivity extends Activity {
         uiHandler.removeCallbacks(sessionTask);
         uiHandler.removeCallbacks(caretTask);
         uiHandler.removeCallbacks(deleteTask);
+        uiHandler.removeCallbacks(statusTask);
+        for (LineNumberEditText e : editors) {
+            e.hl.release();
+            e.sh.clear();
+        }
         if (isFinishing()) {
             sDocs.clear();
             sCur = 0;
@@ -851,31 +845,76 @@ public class MainActivity extends Activity {
         textOf(d);
         d.selStart = editor.getSelectionStart();
         d.selEnd = editor.getSelectionEnd();
+        d.scrollX = editor.getScrollX();
         d.scrollY = editor.getScrollY();
     }
 
-    /** Đưa nội dung của tài liệu vào ô soạn thảo. */
+    private LineNumberEditText editorOf(Doc d) {
+        for (LineNumberEditText e : editors) if (e.doc == d) return e;
+        return null;
+    }
+
+    /** Đưa tài liệu vào ô soạn thảo của nó (tạo ô nếu chưa có). */
     private void showDoc(final Doc d) {
+        showDoc(d, false);
+    }
+
+    /**
+     * Hiện tài liệu d. Đã có ô riêng thì chỉ ẩn ô cũ, hiện ô này (tức thì, kể cả file hàng chục nghìn dòng); chưa có thì
+     * tạo ô và nạp chữ. reload = nạp lại chữ từ d.text (ví dụ vừa đọc lại file với bảng mã khác).
+     */
+    private void showDoc(final Doc d, boolean reload) {
         clearIssue();
-        configureForLargeFile(d.text.length());
-        loading = true;
-        editor.setText(d.text);
-        loading = false;
-        stashedVersion = textVersion;
-        int len = editor.length();
-        editor.setSelection(Math.max(0, Math.min(d.selStart, len)), Math.max(0, Math.min(d.selEnd, len)));
-        final int sy = d.scrollY;
-        if (sy > 0) {
-            editor.post(new Runnable() {
-                @Override
-                public void run() {
-                    editor.scrollTo(editor.getScrollX(), sy);
-                }
-            });
+        textVersion++; // mọi kết quả kiểm tra lỗi chạy nền của tài liệu trước không còn đúng
+        final LineNumberEditText prev = editor;
+        LineNumberEditText ed = editorOf(d);
+        LineNumberEditText stale = null;
+        if (ed != null && reload) {
+            stale = ed;
+            ed = null;
         }
-        configureHighlight(true);
+        final boolean fresh = ed == null;
+        if (fresh) {
+            for (LineNumberEditText e : editors) { // dùng lại ô còn trống (chưa gắn tài liệu) nếu có
+                if (e.doc == null && e != stale) {
+                    ed = e;
+                    break;
+                }
+            }
+            if (ed == null) ed = createEditor();
+            ed.doc = d;
+        }
+        ed.lastUsed = SystemClock.uptimeMillis();
+        editor = ed;
+        hl = ed.hl;
+        sh = ed.sh;
+        if (fresh) {
+            configureForLargeFile(ed, d.text.length());
+            loading = true;
+            try {
+                ed.setText(d.text);
+            } finally {
+                loading = false;
+            }
+        }
+        stashedVersion = textVersion;
+        ed.setShowSoftInputOnFocus(!d.readOnly);
+        // Hiện ô mới TRƯỚC rồi mới ẩn ô cũ; ô cũ đang giữ tiêu điểm (bàn phím) thì chuyển tiêu điểm sang ô mới để bàn phím không đóng.
+        ed.setVisibility(View.VISIBLE);
+        if (prev != null && prev != ed) {
+            if (prev.hasFocus()) ed.requestFocus();
+            prev.setVisibility(View.GONE);
+        }
+        if (fresh) {
+            // Đặt con trỏ và vị trí cuộn SAU khi chuyển tiêu điểm: ô chưa dàn chữ mà nhận tiêu điểm sẽ bị đưa con trỏ về cuối văn bản.
+            int len = ed.length();
+            ed.setSelection(Math.max(0, Math.min(d.selStart, len)), Math.max(0, Math.min(d.selEnd, len)));
+            ed.restoreScroll(d.scrollX, d.scrollY); // áp dụng ngay trước khung hình đầu tiên, không nhảy tới con trỏ rồi mới về
+        }
+        if (stale != null) removeEditor(stale);
+        configureHighlight(ed, d, fresh);
+        if (!fresh) ed.hl.refresh();
         lastDirty = d.dirty();
-        editor.setShowSoftInputOnFocus(!d.readOnly);
         undoState = -1;
         invalidateOptionsMenu();
         updateTitle();
@@ -884,6 +923,79 @@ public class MainActivity extends Activity {
         updateSearchHighlight();
         scheduleSession();
         updateRunButton();
+        pruneEditors();
+    }
+
+    /**
+     * Tạo một ô soạn thảo mới (đang ẩn, chưa gắn tài liệu) và chèn vào khung ngay dưới thanh lỗi nổi.
+     * Kiểu dáng lấy từ Cài đặt hiện tại; mỗi ô có bộ tô màu cú pháp và bộ tô kết quả tìm kiếm riêng.
+     */
+    private LineNumberEditText createEditor() {
+        final LineNumberEditText e = (LineNumberEditText) getLayoutInflater().inflate(R.layout.editor_view, bgRoot, false);
+        e.setVisibility(View.GONE);
+        e.hl = new HighlightController(e);
+        e.sh = new SearchHighlighter(e);
+        e.setListener(new LineNumberEditText.Listener() {
+            @Override
+            public void onScroll() {
+                e.hl.onScroll();
+                e.sh.onScrollChanged();
+            }
+
+            @Override
+            public void onSelection(int selStart, int selEnd) {
+                if (e == editor) scheduleStatus();
+            }
+        });
+        e.setFilters(new InputFilter[]{readOnlyFilter, autoPairFilter, autoIndentFilter});
+        if (selectionCb != null) {
+            e.setCustomSelectionActionModeCallback(selectionCb);
+            if (Build.VERSION.SDK_INT >= 23) e.setCustomInsertionActionModeCallback(selectionCb);
+        }
+        e.addTextChangedListener(watcher);
+        e.setOnErrorCleared(new Runnable() {
+            @Override
+            public void run() {
+                if (e == editor) errorBar.setVisibility(View.GONE); // văn bản vừa bị sửa: dấu lỗi trong ô soạn thảo đã tự mất
+            }
+        });
+        styleEditor(e, Prefs.get(this));
+        applyKeyboardMode(e, prefSuggest);
+        int at = errorBar == null ? -1 : bgRoot.indexOfChild(errorBar);
+        if (at < 0) bgRoot.addView(e);
+        else bgRoot.addView(e, at);
+        editors.add(e);
+        return e;
+    }
+
+    /** Bỏ một ô soạn thảo (thẻ đã đóng / nhường chỗ). Chữ vẫn còn trong Doc.text nên mở lại thẻ chỉ cần dựng ô mới. */
+    private void removeEditor(LineNumberEditText e) {
+        e.hl.release();
+        e.sh.clear();
+        e.setListener(null);
+        e.setOnErrorCleared(null);
+        e.doc = null;
+        bgRoot.removeView(e);
+        editors.remove(e);
+    }
+
+    /** Bỏ ô của thẻ đã đóng và giữ số ô / dung lượng chữ trong giới hạn (bỏ ô lâu chưa dùng nhất, không bao giờ bỏ ô đang hiện). */
+    private void pruneEditors() {
+        for (int i = editors.size() - 1; i >= 0; i--) {
+            LineNumberEditText e = editors.get(i);
+            if (e != editor && (e.doc == null || !sDocs.contains(e.doc))) removeEditor(e);
+        }
+        while (true) {
+            long chars = 0;
+            for (LineNumberEditText e : editors) chars += e.length();
+            if (editors.size() <= MAX_EDITORS && chars <= MAX_EDITOR_CHARS) break;
+            LineNumberEditText victim = null;
+            for (LineNumberEditText e : editors) {
+                if (e != editor && (victim == null || e.lastUsed < victim.lastUsed)) victim = e;
+            }
+            if (victim == null) break;
+            removeEditor(victim);
+        }
     }
 
     /** Thẻ trống mới, dùng bảng mã và kiểu xuống dòng mặc định trong Cài đặt. */
@@ -960,6 +1072,7 @@ public class MainActivity extends Activity {
             return;
         }
         renderTabs();
+        pruneEditors();
     }
 
     private void confirmDiscard(Doc d, final Runnable action) {
@@ -1153,10 +1266,39 @@ public class MainActivity extends Activity {
         int sel = Math.max(0, editor.getSelectionStart());
         int line = editor.lineOfOffset(sel);
         int col = sel - editor.offsetOfLine(line) + 1;
-        statusPos.setText(getString(R.string.status_pos, line + 1, editor.totalLines(), col));
+        setIfChanged(statusPos, getString(R.string.status_pos, line + 1, editor.totalLines(), col));
         Lang l = cur().lang();
-        statusLang.setText(l == null ? getString(R.string.plain_text) : l.name);
-        statusEnc.setText(cur().encodingLabel());
+        setIfChanged(statusLang, l == null ? getString(R.string.plain_text) : l.name);
+        setIfChanged(statusEnc, cur().encodingLabel());
+    }
+
+    /** setText tự yêu cầu dàn lại cả giao diện (các ô chữ rộng theo nội dung) nên bỏ qua khi chữ không đổi. */
+    private static void setIfChanged(TextView tv, CharSequence text) {
+        if (!TextUtils.equals(tv.getText(), text)) tv.setText(text);
+    }
+
+    // Kéo con trỏ / vùng chọn bắn sự kiện chọn liên tục: cập nhật thanh trạng thái ngay lần đầu rồi gom các lần kế tiếp.
+    private boolean statusCooling;
+    private boolean statusDirty;
+    private final Runnable statusTask = new Runnable() {
+        @Override
+        public void run() {
+            statusCooling = false;
+            if (statusDirty) {
+                statusDirty = false;
+                scheduleStatus();
+            }
+        }
+    };
+
+    private void scheduleStatus() {
+        if (statusCooling) {
+            statusDirty = true;
+            return;
+        }
+        updateStatus();
+        statusCooling = true;
+        uiHandler.postDelayed(statusTask, 50);
     }
 
     // =====================================================================
@@ -1324,7 +1466,7 @@ public class MainActivity extends Activity {
 
     /** Menu nổi khi chọn chữ (tay cầm giọt nước, kính lúp là của Android): thêm Thụt vào / Thụt ra. */
     private void installSelectionMenu() {
-        ActionMode.Callback cb = new ActionMode.Callback() {
+        selectionCb = new ActionMode.Callback() {
             @Override
             public boolean onCreateActionMode(ActionMode mode, Menu menu) {
                 menu.add(0, MENU_INDENT, 100, R.string.pp_indent);
@@ -1355,8 +1497,6 @@ public class MainActivity extends Activity {
                 // không cần dọn gì
             }
         };
-        editor.setCustomSelectionActionModeCallback(cb);
-        if (Build.VERSION.SDK_INT >= 23) editor.setCustomInsertionActionModeCallback(cb);
     }
 
     private static String spaces(int n) {
@@ -1421,50 +1561,25 @@ public class MainActivity extends Activity {
         getWindow().setFlags(p.getBoolean(Prefs.FULLSCREEN, false)
                         ? android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN : 0,
                 android.view.WindowManager.LayoutParams.FLAG_FULLSCREEN);
-        applyKeyboardMode(p.getBoolean(Prefs.SUGGEST, false));
-        editor.setTypeface(loadTypeface(p));
-        editor.setTextSize(TypedValue.COMPLEX_UNIT_SP, p.getInt(Prefs.FONT_SIZE, Prefs.DEFAULT_FONT_SIZE));
-        editor.setLineSpacing(0f, Math.max(10, Math.min(20, p.getInt(Prefs.LINE_SPACING, Prefs.DEFAULT_SPACING))) / 10f);
-        editor.setShowWhitespace(p.getBoolean(Prefs.SHOW_WS, false));
+        boolean suggest = p.getBoolean(Prefs.SUGGEST, false);
+        prefSuggest = suggest;
+        for (LineNumberEditText e : editors) {
+            styleEditor(e, p);
+            applyKeyboardMode(e, suggest);
+        }
 
         int textColor = p.getInt(Prefs.TEXT_COLOR, Prefs.defaultTextColor(this));
-        editor.setTextColor(textColor);
         boolean lightText = HighlightController.isLight(textColor);
         int base = lightText ? (black ? Color.BLACK : 0xFF1E1E1E) : 0xFFFAFAFA;
-
         String bgType = p.getString(Prefs.BG_TYPE, "none");
         boolean bgMedia = ("image".equals(bgType) || "video".equals(bgType)) && !p.getString(Prefs.BG_VALUE, "").isEmpty();
         // Có ảnh/video nền: nền bên ngoài được làm mờ, còn khung chữ bên trong có lớp nền đặc hơn để dễ đọc.
-        int overlayPct = Math.max(0, Math.min(100, p.getInt(Prefs.OVERLAY, bgMedia ? Prefs.MEDIA_OVERLAY : 0)));
-        int alpha = overlayPct * 255 / 100;
-        int panel = Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base));
-        FrameLayout.LayoutParams elp = (FrameLayout.LayoutParams) editor.getLayoutParams();
-        int m = 0; // khung chữ sát mép: không còn "viền" dày quanh vùng code khi bật ảnh/video nền
-        if (elp.leftMargin != m) {
-            elp.setMargins(m, m, m, m);
-            editor.setLayoutParams(elp);
-        }
         if (bgMedia) {
-            GradientDrawable card = new GradientDrawable();
-            card.setColor(panel);
-            card.setCornerRadius(0f);
-            editor.setBackground(card);
             bgDim.setBackgroundColor(Color.argb(0x66, Color.red(base), Color.green(base), Color.blue(base)));
             bgDim.setVisibility(View.VISIBLE);
         } else {
-            editor.setBackgroundColor(panel);
             bgDim.setVisibility(View.GONE);
         }
-        editor.setGutterColor(lightText ? (black ? 0xFF0A0A0A : 0xFF262626) : 0xFFF2F2F2);
-        // Dòng hiện tại: nền #16FFFFFF + vành viền sáng + vạch nhấn (xanh lơ ở nền tối, xanh ngọc ở nền sáng).
-        editor.setHighlightCurrentLine(p.getBoolean(Prefs.CUR_LINE, true),
-                lightText ? 0x16FFFFFF : 0x16000000,
-                lightText ? 0x7700E5FF : 0x77009688,
-                lightText ? 0xFF00E5FF : 0xFF009688);
-
-        editor.setHorizontallyScrolling(!p.getBoolean(Prefs.WRAP, Prefs.DEF_WRAP));
-        editor.setShowLineNumbers(p.getBoolean(Prefs.LINES, Prefs.DEF_LINES));
-        editor.refreshGutter();
 
         autoIndent = p.getBoolean(Prefs.AUTOINDENT, true);
         autoPair = p.getBoolean(Prefs.AUTOPAIR, true);
@@ -1494,6 +1609,8 @@ public class MainActivity extends Activity {
         statusBar.setVisibility(p.getBoolean(Prefs.STATUSBAR, false) ? View.VISIBLE : View.GONE);
         updateStatus();
 
+        // Ô đang ẩn: cấu hình lại bộ tô màu khi được hiện (không tốn công phân tích nền cho ô chưa ai nhìn).
+        for (LineNumberEditText e : editors) if (e != editor) e.hlKey = "";
         configureHighlight(false);
         renderTabs();
         refreshDrawer();
@@ -1522,17 +1639,67 @@ public class MainActivity extends Activity {
         bgRoot.setBackgroundColor(rootColor);
     }
 
-    /** Cấu hình lại bộ tô màu khi đổi tài liệu, ngôn ngữ hoặc cài đặt. */
+    /** Áp kiểu hiển thị trong Cài đặt (font, cỡ chữ, màu, nền khung chữ, cột số dòng...) lên MỘT ô soạn thảo. */
+    private void styleEditor(LineNumberEditText e, SharedPreferences p) {
+        e.setTypeface(loadTypeface(p));
+        e.setTextSize(TypedValue.COMPLEX_UNIT_SP, p.getInt(Prefs.FONT_SIZE, Prefs.DEFAULT_FONT_SIZE));
+        e.setLineSpacing(0f, Math.max(10, Math.min(20, p.getInt(Prefs.LINE_SPACING, Prefs.DEFAULT_SPACING))) / 10f);
+        e.setShowWhitespace(p.getBoolean(Prefs.SHOW_WS, false));
+
+        int textColor = p.getInt(Prefs.TEXT_COLOR, Prefs.defaultTextColor(this));
+        e.setTextColor(textColor);
+        boolean lightText = HighlightController.isLight(textColor);
+        int base = lightText ? (black ? Color.BLACK : 0xFF1E1E1E) : 0xFFFAFAFA;
+
+        String bgType = p.getString(Prefs.BG_TYPE, "none");
+        boolean bgMedia = ("image".equals(bgType) || "video".equals(bgType)) && !p.getString(Prefs.BG_VALUE, "").isEmpty();
+        int overlayPct = Math.max(0, Math.min(100, p.getInt(Prefs.OVERLAY, bgMedia ? Prefs.MEDIA_OVERLAY : 0)));
+        int alpha = overlayPct * 255 / 100;
+        int panel = Color.argb(alpha, Color.red(base), Color.green(base), Color.blue(base));
+        ViewGroup.LayoutParams lp = e.getLayoutParams();
+        if (lp instanceof FrameLayout.LayoutParams) {
+            FrameLayout.LayoutParams elp = (FrameLayout.LayoutParams) lp;
+            int m = 0; // khung chữ sát mép: không còn "viền" dày quanh vùng code khi bật ảnh/video nền
+            if (elp.leftMargin != m) {
+                elp.setMargins(m, m, m, m);
+                e.setLayoutParams(elp);
+            }
+        }
+        if (bgMedia) {
+            GradientDrawable card = new GradientDrawable();
+            card.setColor(panel);
+            card.setCornerRadius(0f);
+            e.setBackground(card);
+        } else {
+            e.setBackgroundColor(panel);
+        }
+        e.setGutterColor(lightText ? (black ? 0xFF0A0A0A : 0xFF262626) : 0xFFF2F2F2);
+        // Dòng hiện tại: nền #16FFFFFF + vành viền sáng + vạch nhấn (xanh lơ ở nền tối, xanh ngọc ở nền sáng).
+        e.setHighlightCurrentLine(p.getBoolean(Prefs.CUR_LINE, true),
+                lightText ? 0x16FFFFFF : 0x16000000,
+                lightText ? 0x7700E5FF : 0x77009688,
+                lightText ? 0xFF00E5FF : 0xFF009688);
+
+        e.setHorizontallyScrolling(!p.getBoolean(Prefs.WRAP, Prefs.DEF_WRAP));
+        e.setShowLineNumbers(p.getBoolean(Prefs.LINES, Prefs.DEF_LINES));
+        e.refreshGutter();
+    }
+
+    /** Cấu hình lại bộ tô màu của ô đang hiện khi đổi tài liệu, ngôn ngữ hoặc cài đặt. */
     private void configureHighlight(boolean force) {
+        configureHighlight(editor, cur(), force);
+    }
+
+    private void configureHighlight(LineNumberEditText e, Doc d, boolean force) {
         SharedPreferences p = Prefs.get(this);
         boolean on = p.getBoolean(Prefs.HIGHLIGHT, true);
         int textColor = p.getInt(Prefs.TEXT_COLOR, Prefs.defaultTextColor(this));
         boolean darkPalette = HighlightController.isLight(textColor);
-        Lang l = cur().lang();
-        String key = (l == null ? "-" : l.name) + "|" + on + "|" + darkPalette + "|" + sCur;
-        if (!force && key.equals(hlKey)) return;
-        hlKey = key;
-        hl.configure(l, on, darkPalette);
+        Lang l = d.lang();
+        String key = (l == null ? "-" : l.name) + "|" + on + "|" + darkPalette;
+        if (!force && key.equals(e.hlKey)) return;
+        e.hlKey = key;
+        e.hl.configure(l, on, darkPalette);
     }
 
     private Typeface loadTypeface(SharedPreferences p) {
@@ -1597,7 +1764,6 @@ public class MainActivity extends Activity {
         }
     }
 
-    private int keyboardMode = -1;
     private boolean prefSuggest;
 
     /** Từ ngưỡng này (ký tự, xấp xỉ 150KB) tự bật chế độ tệp lớn. */
@@ -1608,29 +1774,28 @@ public class MainActivity extends Activity {
      * tự xuống dòng của người dùng. Gọi trước khi đổ chữ vào ô soạn thảo.
      * Cố ý KHÔNG dùng kiểu nhập "mật khẩu hiển thị" để tắt dò chính tả vì nó làm hỏng gõ tiếng Việt (Telex/VNI).
      */
-    private void configureForLargeFile(int length) {
+    private void configureForLargeFile(LineNumberEditText e, int length) {
         boolean large = length >= LARGE_FILE_CHARS;
-        if (large == editor.isLargeFileMode()) return;
-        editor.setLargeFileMode(large);
-        applyKeyboardMode(prefSuggest);
+        if (large == e.isLargeFileMode()) return;
+        e.setLargeFileMode(large);
+        applyKeyboardMode(e, prefSuggest);
     }
 
     /**
      * Đề xuất bàn phím TẮT (mặc định): bàn phím không gạch chân đỏ, không tự sửa từ, không dò chính tả khi gõ code
      * nên nhẹ hơn. Cố ý không dùng kiểu "mật khẩu hiển thị" vì nó làm hỏng gõ tiếng Việt (Telex/VNI) trên nhiều bàn phím.
      */
-    private void applyKeyboardMode(boolean suggestions) {
-        prefSuggest = suggestions;
+    private void applyKeyboardMode(LineNumberEditText e, boolean suggestions) {
         // Tệp lớn: luôn tắt gợi ý/chính tả, nếu không bàn phím đọc lại cả chuỗi mỗi lần gõ.
-        boolean effective = suggestions && !editor.isLargeFileMode();
+        boolean effective = suggestions && !e.isLargeFileMode();
         int mode = effective ? 1 : 0;
-        if (mode == keyboardMode) return;
-        keyboardMode = mode;
+        if (mode == e.kbMode) return;
+        e.kbMode = mode;
         int type = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE;
         if (!effective) type |= InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS;
-        editor.setInputType(type);
+        e.setInputType(type);
         InputMethodManager imm = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
-        if (imm != null && editor.hasFocus()) imm.restartInput(editor);
+        if (imm != null && e.hasFocus()) imm.restartInput(e);
     }
 
     private Bitmap decodeSampled(Uri uri, int w, int h) {
@@ -2769,8 +2934,14 @@ public class MainActivity extends Activity {
                         d.text = l.text;
                         d.selStart = 0;
                         d.selEnd = 0;
+                        d.scrollX = 0;
                         d.scrollY = 0;
-                        if (d == cur()) showDoc(d);
+                        if (d == cur()) {
+                            showDoc(d, true);
+                        } else {
+                            LineNumberEditText old = editorOf(d); // không phải thẻ đang mở: bỏ ô cũ để lần mở sau nạp chữ mới
+                            if (old != null) removeEditor(old);
+                        }
                     }
                 });
             }
@@ -2800,48 +2971,32 @@ public class MainActivity extends Activity {
     // Chọn màu
     // =====================================================================
 
-    private static int parseHex(String hex) {
-        String h = hex;
-        if (h.length() == 4) {
-            h = "#" + h.charAt(1) + h.charAt(1) + h.charAt(2) + h.charAt(2) + h.charAt(3) + h.charAt(3);
-        }
-        return Color.parseColor(h);
-    }
-
+    /**
+     * Mở bảng chọn màu. Con trỏ (hoặc vùng chọn) đang nằm trên một mã màu có sẵn — #RGB, #RRGGBB, 0xRRGGBB,
+     * Color3.fromRGB(...) / new(...) / fromHSV(...) / fromHex("..."), rgb(...) / rgba(...) — thì nạp đúng màu đó và khi bấm OK
+     * thay chính xác đoạn mã đó (giữ kiểu viết); nếu không thì chèn #RRGGBB vào chỗ con trỏ / thay vùng chọn.
+     */
     private void pickColor() {
-        String text = editor.getText().toString();
-        int a = Math.max(0, Math.min(editor.getSelectionStart(), editor.getSelectionEnd()));
-        int b = Math.max(0, Math.max(editor.getSelectionStart(), editor.getSelectionEnd()));
-        int ra = a;
-        int rb = b;
-        int initial = 0xFF2196F3;
-
-        int ls = text.lastIndexOf('\n', Math.max(0, a - 1)) + 1;
-        int le = text.indexOf('\n', b);
-        if (le < 0) le = text.length();
-        Matcher m = HEX_COLOR.matcher(text.substring(ls, le));
-        while (m.find()) {
-            int s = ls + m.start();
-            int e = ls + m.end();
-            if (a >= s && b <= e) {
-                ra = s;
-                rb = e;
-                try {
-                    initial = parseHex(m.group());
-                } catch (IllegalArgumentException ignored) {
-                    // giữ màu mặc định
-                }
-                break;
-            }
-        }
-        final int fa = ra;
-        final int fb = rb;
+        Editable text = editor.getText();
+        int n = text.length();
+        int a = Math.max(0, Math.min(n, Math.min(editor.getSelectionStart(), editor.getSelectionEnd())));
+        int b = Math.max(0, Math.min(n, Math.max(editor.getSelectionStart(), editor.getSelectionEnd())));
+        // Chỉ xét dòng chứa vùng chọn (tối đa 400 ký tự mỗi bên) nên file lớn vẫn tức thì, không sao chép cả văn bản.
+        int ls = a;
+        while (ls > 0 && a - ls < 400 && text.charAt(ls - 1) != '\n') ls--;
+        int le = b;
+        while (le < n && le - b < 400 && text.charAt(le) != '\n') le++;
+        String line = text.subSequence(ls, le).toString();
+        final ColorUtil.Literal lit = ColorUtil.find(line, a - ls, b - ls);
+        final int fa = lit != null ? ls + lit.start : a;
+        final int fb = lit != null ? ls + lit.end : b;
+        int initial = lit != null ? 0xFF000000 | lit.rgb : 0xFF2196F3;
         ColorPickerDialog.show(this, initial, new ColorPickerDialog.Callback() {
             @Override
             public void onColor(int rgb) {
-                String hex = String.format(Locale.ROOT, "#%06X", rgb & 0xFFFFFF);
-                edit(fa, fb, hex);
-                editor.setSelection(fa + hex.length());
+                String rep = lit != null ? lit.replacement(rgb) : "#" + ColorUtil.toHex(rgb);
+                edit(fa, fb, rep);
+                editor.setSelection(Math.min(editor.length(), fa + rep.length()));
             }
         });
     }

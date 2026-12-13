@@ -26,6 +26,8 @@ final class Lang {
     boolean dashIdent;                // tên có dấu '-' (lisp, css)
     boolean xml;                      // HTML dạng XML (không nhúng script/style)
     boolean adoc;                     // AsciiDoc
+    boolean luaLong;                  // chuỗi dài [[ ]] / [==[ ]==] và chú thích dài --[==[ ]==] (Lua, Luau)
+    final HashSet<String> builtin = new HashSet<>(); // tên có sẵn của ngôn ngữ/nền tảng (game, workspace, Vector3...) tô như tên kiểu
     String defaultExt = "";           // đuôi tệp đầu tiên đăng ký cho ngôn ngữ này (gợi ý tên khi lưu tệp mới)
 
     Lang(String name, int kind) {
@@ -46,8 +48,22 @@ final class Lang {
         HashSet<String> old = new HashSet<>(kw);
         kw.clear();
         for (String w : old) kw.add(w.toLowerCase(Locale.ROOT));
+        old = new HashSet<>(builtin);
+        builtin.clear();
+        for (String w : old) builtin.add(w.toLowerCase(Locale.ROOT));
         return this;
     }
+
+    /** Tên có sẵn (không phải từ khóa) được tô cùng màu với tên kiểu, trừ khi đứng sau dấu '.' (truy cập thuộc tính). */
+    Lang builtins(String list) {
+        if (list == null) return this;
+        for (String w : list.split("\\s+")) {
+            if (!w.isEmpty()) builtin.add(ci ? w.toLowerCase(Locale.ROOT) : w);
+        }
+        return this;
+    }
+
+    Lang luaLong() { luaLong = true; return this; }
 
     Lang line(String... c) { lineC = c; return this; }
     Lang block(String s, String e) { blockS = s; blockE = e; return this; }

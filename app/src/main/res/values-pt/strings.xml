@@ -367,4 +367,5 @@
     <string name="try_close">FECHAR</string>
     <string name="try_on_now">ATIVAR AGORA</string>
     <string name="try_off_now">DESATIVAR AGORA</string>
+    <string name="cancel_full">Cancelar</string>
 </resources>

@@ -367,4 +367,5 @@
     <string name="try_close">CERRAR</string>
     <string name="try_on_now">ACTIVAR AHORA</string>
     <string name="try_off_now">DESACTIVAR AHORA</string>
+    <string name="cancel_full">Cancelar</string>
 </resources>

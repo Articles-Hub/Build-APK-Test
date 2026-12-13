@@ -367,4 +367,5 @@
     <string name="try_close">CLOSE</string>
     <string name="try_on_now">TURN ON NOW</string>
     <string name="try_off_now">TURN OFF NOW</string>
+    <string name="cancel_full">Cancel</string>
 </resources>

@@ -367,4 +367,5 @@
     <string name="try_close">ЗАКРЫТЬ</string>
     <string name="try_on_now">ВКЛЮЧИТЬ СЕЙЧАС</string>
     <string name="try_off_now">ВЫКЛЮЧИТЬ СЕЙЧАС</string>
+    <string name="cancel_full">Отмена</string>
 </resources>

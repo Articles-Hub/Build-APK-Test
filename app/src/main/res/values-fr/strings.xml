@@ -367,4 +367,5 @@
     <string name="try_close">FERMER</string>
     <string name="try_on_now">ACTIVER MAINTENANT</string>
     <string name="try_off_now">DÉSACTIVER MAINTENANT</string>
+    <string name="cancel_full">Annuler</string>
 </resources>

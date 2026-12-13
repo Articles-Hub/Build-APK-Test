@@ -15,6 +15,7 @@ final class Doc {
     String eol = Eol.LF;             // kiểu xuống dòng khi lưu
     int selStart;
     int selEnd;
+    int scrollX;
     int scrollY;
     String langOverride;             // tên ngôn ngữ chọn thủ công
     final UndoStack undo = new UndoStack();

@@ -41,6 +41,7 @@ final class Langs {
     private static final String KW_SH = "if then else elif fi case esac for select while until do done in function time coproc echo exit return export local readonly declare typeset unset set shift source alias cd test true false eval exec trap break continue read printf";
     private static final String KW_PS = "begin break catch class continue data do dynamicparam else elseif end enum exit filter finally for foreach from function if in param process return switch throw trap try until using var while workflow true false null";
     private static final String KW_LUA = "and break do else elseif end false for function goto if in local nil not or repeat return then true until while";
+    private static final String LUA_BUILTIN = "game workspace script shared plugin self _G _VERSION _ENV math string table os io coroutine utf8 debug task bit32 buffer Enum Instance Vector3 Vector2 Vector3int16 Vector2int16 CFrame Color3 UDim UDim2 BrickColor Ray Rect Region3 Region3int16 TweenInfo NumberRange NumberSequence NumberSequenceKeypoint ColorSequence ColorSequenceKeypoint Random Font Axes Faces PhysicalProperties RaycastParams OverlapParams DateTime SharedTable";
     private static final String KW_R = "if else repeat while function for next break TRUE FALSE NULL Inf NaN NA NA_integer_ NA_real_ NA_character_ in library require";
     private static final String KW_JULIA = "baremodule begin break catch const continue do else elseif end export false finally for function global if import let local macro module quote return struct true try using while mutable abstract type primitive where in isa";
     private static final String KW_HS = "case class data default deriving do else foreign if import in infix infixl infixr instance let module newtype of then type where forall qualified as hiding True False";
@@ -170,7 +171,7 @@ final class Langs {
 
         // ===== Họ -- =====
         dash("SQL", "sql ddl dml pgsql plsql mysql tsql psql", KW_SQL).ci().block("/*", "*/");
-        dash("Lua", "lua luau", KW_LUA + " continue").block("--[[", "]]").quotes("\"'"); // luau = Roblox
+        dash("Lua", "lua luau", KW_LUA + " continue").block("--[[", "]]").quotes("\"'`").luaLong().builtins(LUA_BUILTIN); // luau = Roblox
         dash("Haskell", "hs lhs hsc", KW_HS).block("{-", "-}").quotes("\"").charLit().types();
         dash("Elm", "elm", KW_ELM).block("{-", "-}").types();
         dash("Ada", "adb ads ada gpr", KW_ADA).ci().quotes("\"");

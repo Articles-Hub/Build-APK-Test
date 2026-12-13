@@ -367,4 +367,5 @@
     <string name="try_close">ĐÓNG</string>
     <string name="try_on_now">BẬT NGAY</string>
     <string name="try_off_now">TẮT NGAY</string>
+    <string name="cancel_full">Hủy bỏ</string>
 </resources>

@@ -14,6 +14,7 @@ import android.util.AttributeSet;
 import android.view.AbsSavedState;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
+import android.view.View;
 import android.view.ViewConfiguration;
 import android.widget.EditText;
 import android.widget.OverScroller;
@@ -51,6 +52,21 @@ public class LineNumberEditText extends EditText {
     // Hiện ký tự ẩn (dấu cách, Tab)
     private boolean showWhitespace;
     private Paint wsPaint;
+    private Paint wsDotPaint;
+    private Paint wsTabPaint;
+    private static final int WS_MAX_DOTS = 4000;
+    private static final int WS_MAX_TABS = 600;
+    private final float[] wsPts = new float[WS_MAX_DOTS * 2];
+    private final float[] wsTabPts = new float[WS_MAX_TABS * 12];
+
+    // Dùng cho MainActivity: mỗi tài liệu có MỘT ô soạn thảo riêng nên đổi thẻ chỉ là ẩn/hiện, không nạp lại chữ,
+    // giữ nguyên dàn chữ, màu cú pháp, vị trí cuộn và con trỏ.
+    Doc doc;
+    HighlightController hl;
+    SearchHighlighter sh;
+    String hlKey = "";
+    int kbMode = -1;
+    long lastUsed;
 
     // Cuộn có quán tính: EditText tự cuộn theo ngón tay nhưng thả tay là dừng ngay, nên tự thêm "fling".
     private OverScroller flinger;
@@ -64,6 +80,7 @@ public class LineNumberEditText extends EditText {
     // Khoá trục thông minh: vuốt gần thẳng đứng thì chỉ cuộn dọc (không lắc ngang), vuốt gần ngang thì chỉ cuộn
     // ngang, vuốt chéo thì cuộn tự do cả hai chiều. Quyết định một lần khi ngón tay vượt ngưỡng chạm.
     static final int LOCK_NONE = 0, LOCK_VERTICAL = 1, LOCK_HORIZONTAL = 2, LOCK_FREE = 3;
+    static final float RELOCK_RATIO = 0.5f; // lệch sang trục kia bằng nửa quãng trục chính (khoảng 27 độ) thì nhả khoá
     static final float AXIS_RATIO = 2.2f; // trục chính phải hơn trục kia 2,2 lần mới khoá (lệch dưới khoảng 24 độ)
     private int axisLock = LOCK_NONE;
     private boolean fingerDown;
@@ -291,6 +308,58 @@ public class LineNumberEditText extends EditText {
         }
     }
 
+    // Vị trí cuộn cần đặt lại ngay sau lần dàn chữ đầu tiên (xem restoreScroll).
+    private int restoreX = -1;
+    private int restoreY = -1;
+
+    /**
+     * Ô vừa nạp chữ (đang mở lại một thẻ): lần dàn chữ đầu tiên TextView tự cuộn tới con trỏ, nên nếu đặt vị trí cuộn bằng
+     * post() thì người dùng thấy một khung hình "nhảy tới con trỏ" rồi mới về chỗ cũ. Cách này đặt lại ngay sau bước tự cuộn
+     * đó và trước khi vẽ khung hình đầu tiên.
+     */
+    void restoreScroll(int x, int y) {
+        restoreX = Math.max(0, x);
+        restoreY = Math.max(0, y);
+        // Dự phòng: nếu vì lý do nào đó onPreDraw không chạy trước khung hình đầu tiên thì khung kế tiếp vẫn đặt lại vị trí.
+        post(new Runnable() {
+            @Override
+            public void run() {
+                applyRestore();
+            }
+        });
+    }
+
+    private void applyRestore() {
+        if (restoreY >= 0 && getLayout() != null && getHeight() > 0) {
+            int y = Math.min(restoreY, maxScroll());
+            int x = restoreX;
+            restoreX = -1;
+            restoreY = -1;
+            scrollTo(getScrollX(), y);
+            scrollTo(clampX(x), y); // clampX tính theo các dòng đang nhìn thấy nên phải đặt y trước
+        }
+    }
+
+    @Override
+    public boolean onPreDraw() {
+        boolean r = super.onPreDraw();
+        applyRestore();
+        return r;
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        // Hàm này còn bị gọi trong constructor của View, lúc các trường bên dưới chưa được khởi tạo.
+        if (visibility != VISIBLE && changedView == this && flinger != null) {
+            flinger.abortAnimation(); // thẻ bị ẩn khi đang trượt có quán tính: dừng hẳn để không chạy ngầm
+            fingerDown = false;
+            axisLock = LOCK_NONE;
+            swallowGesture = false;
+            draggingThumb = false;
+        }
+    }
+
     @Override
     protected void onSelectionChanged(int selStart, int selEnd) {
         super.onSelectionChanged(selStart, selEnd);
@@ -365,6 +434,17 @@ public class LineNumberEditText extends EditText {
         return LOCK_FREE;
     }
 
+    /**
+     * Khoá trục chỉ để vuốt thẳng không lắc sang bên, không được biến thành "vướng": khi ngón tay (tính từ điểm chạm) đã
+     * lệch sang trục còn lại tối thiểu 3 lần ngưỡng chạm và bằng nửa quãng đi theo trục đã khoá thì nhả khoá, cuộn tự do.
+     * Hàm thuần để dễ kiểm thử.
+     */
+    static int relockFor(int lock, float adx, float ady, float slop) {
+        if (lock == LOCK_VERTICAL && adx >= 3 * slop && adx >= ady * RELOCK_RATIO) return LOCK_FREE;
+        if (lock == LOCK_HORIZONTAL && ady >= 3 * slop && ady >= adx * RELOCK_RATIO) return LOCK_FREE;
+        return lock;
+    }
+
     /** Chỉ lọc khi ngón tay đang kéo nội dung; cuộn bằng mã (gõ chữ, thanh cuộn nhanh, quán tính) đi qua nguyên vẹn. */
     @Override
     public void scrollTo(int x, int y) {
@@ -383,8 +463,13 @@ public class LineNumberEditText extends EditText {
             axisLock = LOCK_NONE;
             lockDownX = e.getX();
             lockDownY = e.getY();
-        } else if (action == MotionEvent.ACTION_MOVE && axisLock == LOCK_NONE && !draggingThumb) {
-            decideAxisLock(e);
+        } else if (action == MotionEvent.ACTION_MOVE && !draggingThumb) {
+            if (axisLock == LOCK_NONE) {
+                decideAxisLock(e);
+            } else if (axisLock != LOCK_FREE) {
+                // Đang khoá một trục mà ngón tay đã đi đủ xa theo trục kia: nhả khoá để vuốt chéo không bị "vướng".
+                axisLock = relockFor(axisLock, Math.abs(e.getX() - lockDownX), Math.abs(e.getY() - lockDownY), touchSlop);
+            }
         }
         if (action == MotionEvent.ACTION_DOWN) {
             swallowGesture = false;
@@ -583,41 +668,116 @@ public class LineNumberEditText extends EditText {
 
     // ---------- hiện ký tự ẩn ----------
 
+    /**
+     * Vẽ chấm dấu cách và mũi tên Tab. Trước đây mỗi dấu cách là một lệnh drawText (mỗi lệnh phải dàn chữ lại) và mỗi cụm
+     * dấu cách gọi getPrimaryHorizontal (đo lại cả đoạn đầu dòng): tới 4000 lệnh + hàng trăm lần đo ở MỖI khung hình, đủ
+     * làm kéo con trỏ / cuộn bị giật khi bật "Hiện ký tự ẩn". Giờ:
+     * - font đều bề ngang (monospace): vị trí cột = lề + số cột × bề rộng ký tự, không cần đo; chỉ đo chính xác khi dòng
+     *   có Tab, ký tự ngoài ASCII hoặc chữ viết phải-sang-trái;
+     * - chỉ xét phần dòng đang nằm trong vùng nhìn thấy theo chiều ngang;
+     * - mọi chấm gom vào MỘT lệnh drawPoints, mọi mũi tên Tab vào MỘT lệnh drawLines.
+     */
     private void drawWhitespace(Canvas canvas, Layout layout, CharSequence text, int first, int last) {
-        wsPaint.setTextSize(getTextSize());
+        final float size = getTextSize();
+        wsPaint.setTextSize(size);
         wsPaint.setTypeface(getTypeface());
-        wsPaint.setColor((getCurrentTextColor() & 0x00FFFFFF) | 0x55000000);
-        wsPaint.setTextAlign(Paint.Align.CENTER);
-        float spaceW = wsPaint.measureText(" ");
-        int offsetX = getCompoundPaddingLeft();
-        int offsetY = getExtendedPaddingTop();
-        int budget = 4000;
-        for (int line = first; line <= last && budget > 0; line++) {
-            int s = layout.getLineStart(line);
-            int e = Math.min(layout.getLineEnd(line), s + 600);
-            float baseline = layout.getLineBaseline(line) + offsetY;
+        final int color = (getCurrentTextColor() & 0x00FFFFFF) | 0x55000000;
+        final float adv = wsPaint.measureText(" ");
+        final boolean mono = adv > 0f && Math.abs(wsPaint.measureText("W") - adv) < 0.01f
+                && Math.abs(wsPaint.measureText("i") - adv) < 0.01f;
+        if (wsDotPaint == null) {
+            wsDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            wsDotPaint.setStyle(Paint.Style.STROKE);
+            wsDotPaint.setStrokeCap(Paint.Cap.ROUND);
+            wsTabPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            wsTabPaint.setStyle(Paint.Style.STROKE);
+            wsTabPaint.setStrokeCap(Paint.Cap.ROUND);
+        }
+        wsDotPaint.setColor(color);
+        wsDotPaint.setStrokeWidth(Math.max(1.6f * density, size * 0.11f));
+        wsTabPaint.setColor(color);
+        wsTabPaint.setStrokeWidth(Math.max(1f * density, size * 0.06f));
+
+        final int offsetX = getCompoundPaddingLeft();
+        final int offsetY = getExtendedPaddingTop();
+        final float visL = getScrollX() - 2 * adv;
+        final float visR = getScrollX() + getWidth() + 2 * adv;
+        int dots = 0;
+        int tabs = 0;
+        for (int line = first; line <= last && dots < WS_MAX_DOTS; line++) {
+            final int s = layout.getLineStart(line);
+            final int e = layout.getLineEnd(line);
+            if (e <= s) continue;
+            final float baseline = layout.getLineBaseline(line) + offsetY;
+            final float cy = baseline - 0.31f * size;
+            final float left = layout.getLineLeft(line);
+            boolean exact = !mono || layout.getParagraphDirection(line) != Layout.DIR_LEFT_TO_RIGHT;
+            int limit;
+            if (exact) {
+                limit = Math.min(e, s + 600);
+            } else {
+                int cols = (int) Math.ceil((visR - offsetX - left) / adv) + 1;
+                limit = Math.min(e, s + Math.max(0, cols));
+            }
             int i = s;
-            while (i < e && budget > 0) {
-                char c = text.charAt(i);
+            while (i < limit && dots < WS_MAX_DOTS) {
+                final char c = text.charAt(i);
                 if (c == ' ') {
-                    int runEnd = i;
-                    while (runEnd < e && text.charAt(runEnd) == ' ') runEnd++;
-                    float x0 = offsetX + layout.getPrimaryHorizontal(i);
-                    for (int k = 0; k < runEnd - i && budget > 0; k++, budget--) {
-                        canvas.drawText("·", x0 + (k + 0.5f) * spaceW, baseline, wsPaint);
+                    int runEnd = i + 1;
+                    while (runEnd < limit && text.charAt(runEnd) == ' ') runEnd++;
+                    final float x0 = exact ? offsetX + layout.getPrimaryHorizontal(i) : offsetX + left + (i - s) * adv;
+                    for (int k = 0; k < runEnd - i && dots < WS_MAX_DOTS; k++) {
+                        final float cx = x0 + (k + 0.5f) * adv;
+                        if (cx < visL) continue;
+                        if (cx > visR) break;
+                        wsPts[dots * 2] = cx;
+                        wsPts[dots * 2 + 1] = cy;
+                        dots++;
                     }
                     i = runEnd;
                 } else if (c == '\t') {
+                    if (!exact) { // sau Tab, cột không còn là bội của bề rộng một ký tự: đo chính xác phần còn lại của dòng
+                        exact = true;
+                        limit = Math.min(e, Math.max(limit, s + 600));
+                    }
                     float x0 = offsetX + layout.getPrimaryHorizontal(i);
-                    float x1 = offsetX + layout.getPrimaryHorizontal(i + 1);
-                    canvas.drawText("→", (x0 + x1) / 2f, baseline, wsPaint);
-                    budget--;
-                    i++;
+                    while (i < limit && text.charAt(i) == '\t' && tabs < WS_MAX_TABS) {
+                        final float x1 = offsetX + layout.getPrimaryHorizontal(i + 1);
+                        if (x1 >= visL && x0 <= visR) {
+                            final float cell = x1 - x0;
+                            final float ax0 = x0 + cell * 0.18f;
+                            final float ax1 = x1 - cell * 0.18f;
+                            final float hs = Math.min(0.2f * size, Math.max(0f, (ax1 - ax0) * 0.4f));
+                            final int o = tabs * 12;
+                            wsTabPts[o] = ax0;
+                            wsTabPts[o + 1] = cy;
+                            wsTabPts[o + 2] = ax1;
+                            wsTabPts[o + 3] = cy;
+                            wsTabPts[o + 4] = ax1 - hs;
+                            wsTabPts[o + 5] = cy - hs;
+                            wsTabPts[o + 6] = ax1;
+                            wsTabPts[o + 7] = cy;
+                            wsTabPts[o + 8] = ax1 - hs;
+                            wsTabPts[o + 9] = cy + hs;
+                            wsTabPts[o + 10] = ax1;
+                            wsTabPts[o + 11] = cy;
+                            tabs++;
+                        }
+                        x0 = x1;
+                        i++;
+                    }
+                    if (i < limit && text.charAt(i) == '\t') i++; // hết chỗ chứa mũi tên: bỏ qua phần còn lại
                 } else {
+                    if (!exact && (c < 0x20 || c > 0x7E)) { // ký tự lạ có thể rộng khác một ô
+                        exact = true;
+                        limit = Math.min(e, Math.max(limit, s + 600));
+                    }
                     i++;
                 }
             }
         }
+        if (dots > 0) canvas.drawPoints(wsPts, 0, dots * 2, wsDotPaint);
+        if (tabs > 0) canvas.drawLines(wsTabPts, 0, tabs * 12, wsTabPaint);
     }
 
     @Override

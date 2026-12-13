@@ -367,4 +367,5 @@
     <string name="try_close">閉じる</string>
     <string name="try_on_now">今すぐオンにする</string>
     <string name="try_off_now">今すぐオフにする</string>
+    <string name="cancel_full">キャンセル</string>
 </resources>

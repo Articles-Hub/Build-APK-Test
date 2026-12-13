@@ -122,6 +122,27 @@ final class Lexer {
                 continue;
             }
 
+            if (L.luaLong) {
+                // Lua/Luau: --[==[ ... ]==] là chú thích dài, [==[ ... ]==] là chuỗi dài (số dấu '=' tùy ý, phải khớp khi đóng)
+                if (c == '-' && starts(s, i, to, "--")) {
+                    int lv = longLevel(s, i + 2, to);
+                    if (lv >= 0) {
+                        int e = longEnd(s, i + 4 + lv, to, lv);
+                        t.add(i, e, Lexer.COM);
+                        i = e;
+                        continue;
+                    }
+                } else if (c == '[') {
+                    int lv = longLevel(s, i, to);
+                    if (lv >= 0) {
+                        int e = longEnd(s, i + 2 + lv, to, lv);
+                        t.add(i, e, Lexer.STR);
+                        i = e;
+                        continue;
+                    }
+                }
+            }
+
             if (L.blockS != null && starts(s, i, to, L.blockS)) {
                 int e = s.indexOf(L.blockE, i + L.blockS.length());
                 e = (e < 0 || e + L.blockE.length() > to) ? to : e + L.blockE.length();
@@ -149,7 +170,8 @@ final class Lexer {
                     int k = s.indexOf(q3, i + 3);
                     e = (k < 0 || k + 3 > to) ? to : k + 3;
                 } else {
-                    e = scanString(s, i, to, c, c == '`');
+                    // `...` nhiều dòng (JS, Go...), riêng Luau thì chuỗi nội suy `...{x}...` chỉ nằm trên một dòng
+                    e = scanString(s, i, to, c, c == '`' && !L.luaLong);
                 }
                 int cls = Lexer.STR;
                 if (L.keyStr) {
@@ -251,6 +273,8 @@ final class Lexer {
                         t.add(i, j, CONTROL.contains(w) ? Lexer.CTRL : Lexer.KW);
                     } else if (j < to && s.charAt(j) == '(') {
                         t.add(i, j, Lexer.FUNC); // tên liền với '(' = đang gọi hoặc khai báo hàm
+                    } else if (!L.builtin.isEmpty() && L.builtin.contains(w) && !isMember(s, i, from)) {
+                        t.add(i, j, Lexer.TYPE); // tên có sẵn: game, workspace, Vector3, math...
                     } else if (L.types && Character.isUpperCase(c) && len > 1 && hasLower(s, i, j)) {
                         t.add(i, j, Lexer.TYPE);
                     }
@@ -262,6 +286,37 @@ final class Lexer {
             }
 
             i++;
+        }
+    }
+
+    /** Tên đứng ngay sau một dấu '.' đơn (a.game) là thuộc tính, không phải tên có sẵn; "..": nối chuỗi thì không tính. */
+    private static boolean isMember(String s, int i, int from) {
+        if (i <= from || s.charAt(i - 1) != '.') return false;
+        return !(i - 2 >= from && s.charAt(i - 2) == '.');
+    }
+
+    /** Nếu tại i là '[' '='* '[' thì trả về số dấu '=', ngược lại -1. */
+    static int longLevel(String s, int i, int to) {
+        if (i >= to || s.charAt(i) != '[') return -1;
+        int j = i + 1;
+        while (j < to && s.charAt(j) == '=') j++;
+        return (j < to && s.charAt(j) == '[') ? j - i - 1 : -1;
+    }
+
+    /** Vị trí ngay sau "]" + level dấu '=' + "]" đầu tiên tìm được từ `from`; chưa đóng thì trả về `to`. */
+    static int longEnd(String s, int from, int to, int level) {
+        int k = from;
+        while (true) {
+            k = s.indexOf(']', k);
+            if (k < 0 || k >= to) return to;
+            int j = k + 1;
+            int eq = 0;
+            while (j < to && s.charAt(j) == '=') {
+                eq++;
+                j++;
+            }
+            if (eq == level && j < to && s.charAt(j) == ']') return j + 1;
+            k++;
         }
     }
 

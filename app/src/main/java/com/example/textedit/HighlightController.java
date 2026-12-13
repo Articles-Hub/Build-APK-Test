@@ -19,10 +19,17 @@ import java.util.concurrent.Executors;
  */
 final class HighlightController {
 
+    /** Một luồng nền dùng chung cho mọi ô soạn thảo (mỗi thẻ có ô riêng nên không tạo luồng riêng cho từng ô). */
+    private static final ExecutorService EX = Executors.newSingleThreadExecutor();
+
     private final LineNumberEditText ed;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private final ExecutorService ex = Executors.newSingleThreadExecutor();
     private final ArrayList<ForegroundColorSpan> applied = new ArrayList<>();
+    private boolean released;
+    private int retries;
+    // Vùng dọc (px trong ô soạn thảo) đã được gắn màu ở lần áp dụng gần nhất.
+    private int coveredTop = Integer.MAX_VALUE;
+    private int coveredBottom = Integer.MIN_VALUE;
 
     private Lang lang;
     private boolean enabled = true;
@@ -99,37 +106,65 @@ final class HighlightController {
         return p;
     }
 
-    /** Gọi khi đổi tài liệu (Editable mới) hoặc đổi ngôn ngữ/cài đặt. */
+    /**
+     * Gọi khi đổi ngôn ngữ / bảng màu / bật-tắt tô màu. Màu của lần trước được gỡ khỏi CHÍNH văn bản này trước
+     * (trước đây danh sách span bị xóa mà span vẫn nằm trong văn bản nên màu của ngôn ngữ cũ cứ ở lại).
+     */
     void configure(Lang l, boolean on, boolean dark) {
         h.removeCallbacks(computeTask);
         h.removeCallbacks(applyTask);
-        applied.clear(); // Editable cũ đã bị thay nên không cần gỡ span
+        removeApplied();
         toks = null;
         lang = l;
         enabled = on;
         palette = palette(dark);
         version++;
+        retries = 0;
         if (enabled && lang != null) {
-            h.postDelayed(computeTask, 60);
-        } else {
-            removeApplied();
+            h.post(computeTask); // bắt đầu phân tích ngay, không chờ
         }
     }
 
+    /** Ô soạn thảo bị bỏ (thẻ đóng / nhường chỗ): dừng mọi việc đang chờ. */
+    void release() {
+        released = true;
+        h.removeCallbacks(computeTask);
+        h.removeCallbacks(applyTask);
+        toks = null;
+        applied.clear();
+    }
+
+    /** Ô vừa được hiện lại (đổi thẻ): gắn lại màu cho vùng đang nhìn thấy nếu cần, không phân tích lại. */
+    void refresh() {
+        if (toks != null) applyWindow();
+    }
+
+    /**
+     * Cuộn: nếu vùng đang nhìn thấy sắp chạm mép vùng đã có màu thì gắn màu NGAY (không chữ trắng lộ ra khi vuốt nhanh),
+     * còn không thì chờ một chút cho khỏi làm việc thừa.
+     */
     void onScroll() {
         if (toks == null) return;
+        int sy = ed.getScrollY();
+        int hgt = Math.max(ed.getHeight(), 1);
+        if (sy - hgt / 2 < coveredTop || sy + hgt + hgt / 2 > coveredBottom) {
+            h.removeCallbacks(applyTask);
+            applyWindow();
+            return;
+        }
         h.removeCallbacks(applyTask);
-        h.postDelayed(applyTask, 40); // 40ms khi đang vuốt nhanh
+        h.postDelayed(applyTask, 80);
     }
 
     private void startCompute() {
-        if (!enabled || lang == null) return;
+        if (released || !enabled || lang == null) return;
         final int v = version;
         final Lang l = lang;
         final String snapshot = ed.getText().toString();
-        ex.execute(new Runnable() {
+        EX.execute(new Runnable() {
             @Override
             public void run() {
+                if (released) return;
                 final Lexer.Tokens t;
                 try {
                     t = Lexer.lex(snapshot, l);
@@ -139,7 +174,7 @@ final class HighlightController {
                 h.post(new Runnable() {
                     @Override
                     public void run() {
-                        if (v != version || l != lang || !enabled) return;
+                        if (released || v != version || l != lang || !enabled) return;
                         toks = t;
                         applyWindow();
                     }
@@ -152,6 +187,8 @@ final class HighlightController {
         Editable e = ed.getText();
         for (ForegroundColorSpan o : applied) e.removeSpan(o);
         applied.clear();
+        coveredTop = Integer.MAX_VALUE;
+        coveredBottom = Integer.MIN_VALUE;
     }
 
     // Mảng dùng lại giữa các lần áp dụng để không cấp phát liên tục khi cuộn.
@@ -167,19 +204,30 @@ final class HighlightController {
     private void applyWindow() {
         Layout lay = ed.getLayout();
         Lexer.Tokens t = toks;
-        if (lay == null || t == null || !enabled) return;
+        if (released || t == null || !enabled) return;
+        if (lay == null || ed.getHeight() <= 0) {
+            // Ô soạn thảo chưa dàn xong (vừa nạp file lớn hoặc đang ẩn): thử lại sau, không bỏ qua im lặng.
+            if (retries++ < 60) {
+                h.removeCallbacks(applyTask);
+                h.postDelayed(applyTask, 50);
+            }
+            return;
+        }
+        retries = 0;
         Editable e = ed.getText();
         int len = e.length();
         if (len == 0) return;
 
         int height = Math.max(ed.getHeight(), 1);
         int sy = ed.getScrollY();
-        int top = Math.max(0, sy - height);
-        int bottom = sy + 2 * height;
+        int top = Math.max(0, sy - 2 * height);
+        int bottom = sy + 3 * height;
         int firstLine = lay.getLineForVertical(top);
         int lastLine = lay.getLineForVertical(bottom);
         int from = lay.getLineStart(firstLine);
         int to = Math.min(len, lay.getLineEnd(lastLine));
+        coveredTop = lay.getLineTop(firstLine);
+        coveredBottom = lay.getLineBottom(lastLine);
 
         int n = t.count();
         int lo = 0;

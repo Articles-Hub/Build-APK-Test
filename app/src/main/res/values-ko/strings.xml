@@ -367,4 +367,5 @@
     <string name="try_close">닫기</string>
     <string name="try_on_now">지금 켜기</string>
     <string name="try_off_now">지금 끄기</string>
+    <string name="cancel_full">취소</string>
 </resources>
