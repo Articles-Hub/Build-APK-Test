@@ -71,6 +71,95 @@ final class LangBadge {
         put("Objective-C", "OC", 0xFF438EFF);
         put("Assembly", "ASM", 0xFF6E4C13);
         put("QBasic", "QB", 0xFF2F6FA7);
+        // Ngôn ngữ chỉ có tô màu cú pháp (không có trình biên dịch online)
+        put("Ada", "Ada", 0xFF1E8449);
+        put("Agda", "Ag", 0xFF4B7BA8);
+        put("Apache", "Apc", 0xFFD22128);
+        put("Apex", "Apx", 0xFF1798C1);
+        put("AppleScript", "AS", 0xFF5A6B77);
+        put("Arduino", "Ino", 0xFF00979D);
+        put("AsciiDoc", "Adoc", 0xFFE40046);
+        put("AutoHotkey", "AHK", 0xFF334455);
+        put("Awk", "Awk", 0xFFC30E9B);
+        put("Batch", "BAT", 0xFF4D5A63);
+        put("BibTeX", "Bib", 0xFF778899);
+        put("Brainfuck", "BF", 0xFF2F2530);
+        put("Cabal", "Cbl", 0xFF5E5086);
+        put("Ceylon", "Cey", 0xFFDFA535);
+        put("CMake", "CM", 0xFF064F8C);
+        put("CoffeeScript", "Cof", 0xFF6F4E37);
+        put("Crontab", "Cron", 0xFF7B1FA2);
+        put("Crystal", "Cr", 0xFF1A1A1A);
+        put("CSS", "CSS", 0xFF264DE4);
+        put("CUDA", "CU", 0xFF76B900);
+        put("Cython", "Cy", 0xFFFEDF5B);
+        put("Diff", "Diff", 0xFF41535B);
+        put("Dockerfile", "Dk", 0xFF2496ED);
+        put("Elm", "Elm", 0xFF60B5CC);
+        put("Emacs Lisp", "El", 0xFF7F5AB6);
+        put("Fantom", "Fan", 0xFF14253C);
+        put("Fennel", "Fnl", 0xFF8C6D3F);
+        put("GDScript", "GD", 0xFF478CBF);
+        put("GLSL", "GL", 0xFF5586A4);
+        put("Gosu", "Gsu", 0xFF82937F);
+        put("Gradle Properties", "Gr", 0xFF02303A);
+        put("GraphQL", "GQL", 0xFFE10098);
+        put("Haxe", "Hx", 0xFFEA8220);
+        put("HLSL", "HL", 0xFF8BAA7A);
+        put("HTML", "</>", 0xFFE44D26);
+        put("Hy", "Hy", 0xFF7790B2);
+        put("Idris", "Idr", 0xFFB30000);
+        put("Ignore file", "Ign", 0xFF607D8B);
+        put("INI", "INI", 0xFF6D8086);
+        put("JSON", "{}", 0xFF6D6D6D);
+        put("JSON with Comments", "{/}", 0xFF5A5A5A);
+        put("Jsonnet", "Jsn", 0xFF0064BD);
+        put("Julia", "Jl", 0xFF9558B2);
+        put("Just", "Jst", 0xFF384D54);
+        put("Kconfig", "Kc", 0xFF5C6BC0);
+        put("LaTeX", "TeX", 0xFF3D6117);
+        put("Less", "Ls", 0xFF1D365D);
+        put("LLVM IR", "IR", 0xFF185619);
+        put("Log", "Log", 0xFF607D8B);
+        put("Makefile", "Mk", 0xFF427819);
+        put("Markdown", "MD", 0xFF083FA1);
+        put("Meson", "Mes", 0xFF3F2B63);
+        put("Nginx", "Ngx", 0xFF009639);
+        put("Nim", "Nim", 0xFFFFC200);
+        put("Ninja", "Nj", 0xFF4A4A4A);
+        put("Nix", "Nix", 0xFF5277C3);
+        put("Odin", "Od", 0xFF3882D2);
+        put("OpenCL", "OCL", 0xFFED1C24);
+        put("Pony", "Pny", 0xFF7F3B3B);
+        put("PostScript", "PS", 0xFFDA2C43);
+        put("PowerShell", "PS1", 0xFF012456);
+        put("Protocol Buffers", "Pb", 0xFF4A6B8C);
+        put("Puppet", "Pp", 0xFFFFAE1A);
+        put("PureScript", "Pu", 0xFF1D222D);
+        put("Racket", "Rkt", 0xFF3C5CAA);
+        put("Raku", "Raku", 0xFF0000FB);
+        put("Reason", "Re", 0xFFDD4B39);
+        put("Scheme", "Scm", 0xFF1E4AEC);
+        put("SCSS", "SCSS", 0xFFCD6799);
+        put("Smalltalk", "St", 0xFF596706);
+        put("Solidity", "Sol", 0xFF363636);
+        put("Squirrel", "Sq", 0xFF800000);
+        put("Standard ML", "SML", 0xFFDC566D);
+        put("Starlark", "Star", 0xFF76D275);
+        put("Stylus", "Styl", 0xFF8BC34A);
+        put("Tcl", "Tcl", 0xFFE4CC98);
+        put("Terraform", "TF", 0xFF7B42BC);
+        put("Thrift", "Thr", 0xFFD12127);
+        put("TOML", "TOML", 0xFF9C4221);
+        put("Vala", "Vala", 0xFFA56DE2);
+        put("Verilog", "Vlg", 0xFFB2B7F8);
+        put("VHDL", "VHD", 0xFFADB2CB);
+        put("Vim Script", "Vim", 0xFF019733);
+        put("WebAssembly Text", "WAT", 0xFF654FF0);
+        put("WGSL", "WG", 0xFF1A7F6E);
+        put("XML", "XML", 0xFF0060AC);
+        put("YAML", "YML", 0xFFCB171E);
+        put("Zig", "Zig", 0xFFF7A41D);
     }
 
     /** Chữ viết tắt (1 đến 4 ký tự). Tên lạ: chữ cái đầu của từng từ, hoặc hai chữ cái đầu nếu chỉ có một từ. */
@@ -123,16 +212,22 @@ final class LangBadge {
 
     /** Dựng huy hiệu vuông cạnh sizeDp. */
     static TextView make(Context ctx, String name, int sizeDp) {
-        float d = ctx.getResources().getDisplayMetrics().density;
-        int bg = color(name);
-        String a = abbr(name);
         TextView t = new TextView(ctx);
-        t.setText(a);
-        t.setTextColor(textColor(bg));
         t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
         t.setIncludeFontPadding(false);
+        apply(t, name, sizeDp);
+        return t;
+    }
+
+    /** Gán chữ, màu và kích cỡ huy hiệu cho một TextView có sẵn (dùng lại view khi cuộn danh sách). */
+    static void apply(TextView t, String name, int sizeDp) {
+        float d = t.getResources().getDisplayMetrics().density;
+        int bg = color(name);
+        String a = abbr(name);
+        t.setText(a);
+        t.setTextColor(textColor(bg));
         float sp = a.length() <= 2 ? sizeDp * 0.4f : a.length() == 3 ? sizeDp * 0.32f : sizeDp * 0.26f;
         t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp);
         GradientDrawable g = new GradientDrawable();
@@ -141,6 +236,5 @@ final class LangBadge {
         t.setBackground(g);
         t.setWidth(Math.round(sizeDp * d));
         t.setHeight(Math.round(sizeDp * d));
-        return t;
     }
 }

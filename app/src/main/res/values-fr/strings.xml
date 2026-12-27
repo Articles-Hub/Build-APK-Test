@@ -368,4 +368,20 @@
     <string name="try_on_now">ACTIVER MAINTENANT</string>
     <string name="try_off_now">DÉSACTIVER MAINTENANT</string>
     <string name="cancel_full">Annuler</string>
+    <string name="lang_search_hint">Rechercher un langage (ex. lua, html, py)…</string>
+    <string name="lang_hdr_popular">Populaires</string>
+    <string name="lang_hdr_all">Tous les langages</string>
+    <string name="lang_auto_now">Détecté : %1$s</string>
+    <string name="lang_auto_plain">Texte brut – sans couleurs</string>
+    <string name="lang_no_match">Aucun langage ne correspond à « %1$s »</string>
+    <string name="lang_clear">Effacer la recherche</string>
+    <string name="fb_search_hint">Rechercher fichiers et dossiers…</string>
+    <string name="fb_search_cd">Rechercher</string>
+    <string name="fb_mode_mini">Panneau latéral</string>
+    <string name="fb_mode_full">Plein écran</string>
+    <string name="fb_new_file">Nouveau fichier</string>
+    <string name="fb_file_name">Nom du fichier</string>
+    <string name="fb_multi">Sélection multiple</string>
+    <string name="fb_no_match">Aucun fichier ne correspond à « %1$s »</string>
+    <string name="fb_exists">« %1$s » existe déjà</string>
 </resources>

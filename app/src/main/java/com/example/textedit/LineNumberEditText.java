@@ -19,6 +19,8 @@ import android.view.ViewConfiguration;
 import android.widget.EditText;
 import android.widget.OverScroller;
 
+import java.util.Arrays;
+
 /**
  * EditText có cột số dòng (đánh số theo dòng thật, không theo dòng bị cắt) và một chỉ mục dòng
  * dựng lười, dùng chung cho thanh trạng thái, nhảy tới dòng và vẽ số dòng — nên file hàng chục
@@ -73,9 +75,18 @@ public class LineNumberEditText extends EditText {
     private VelocityTracker velocity;
     private int minFling;
     private int maxFling;
-    private float downScrollX;
-    private float downScrollY;
-    private boolean swallowGesture; // chạm để dừng một cú trượt đang chạy: nuốt cả lượt chạm đó
+
+    // Cử chỉ vuốt. TextView tự cuộn khi ngón tay kéo, nhưng cách đó dời con trỏ về dòng đầu nhìn thấy mỗi lần thả tay, không có
+    // khoá trục và không có quán tính. Nên khi ngón tay vượt ngưỡng chạm, lớp này huỷ lượt chạm của TextView và tự cuộn theo
+    // ngón tay ("takeover"). Chạm để dừng một cú trượt đang chạy cũng là một lượt chạm bình thường: kéo tiếp được ngay.
+    private boolean takeover;
+    private boolean stopTap;
+    private boolean longPressed;
+    private int activePointer = -1;
+    private float lastX;
+    private float lastY;
+    private float remX;
+    private float remY;
 
     // Khoá trục thông minh: vuốt gần thẳng đứng thì chỉ cuộn dọc (không lắc ngang), vuốt gần ngang thì chỉ cuộn
     // ngang, vuốt chéo thì cuộn tự do cả hai chiều. Quyết định một lần khi ngón tay vượt ngưỡng chạm.
@@ -83,12 +94,13 @@ public class LineNumberEditText extends EditText {
     static final float RELOCK_RATIO = 0.5f; // lệch sang trục kia bằng nửa quãng trục chính (khoảng 27 độ) thì nhả khoá
     static final float AXIS_RATIO = 2.2f; // trục chính phải hơn trục kia 2,2 lần mới khoá (lệch dưới khoảng 24 độ)
     private int axisLock = LOCK_NONE;
-    private boolean fingerDown;
     private float lockDownX;
     private float lockDownY;
     private int touchSlop;
+    private int longPressTimeout;
 
     private final LineIndex index = new LineIndex();
+    private final char[] numBuf = new char[12];
     private char[] buf = new char[0];
 
     // Dòng đang đặt con trỏ: nền bo góc + vành viền sáng + vạch nhấn ở đầu dòng
@@ -139,6 +151,7 @@ public class LineNumberEditText extends EditText {
         minFling = vc.getScaledMinimumFlingVelocity();
         maxFling = vc.getScaledMaximumFlingVelocity();
         touchSlop = vc.getScaledTouchSlop();
+        longPressTimeout = ViewConfiguration.getLongPressTimeout();
         flinger = new OverScroller(getContext());
 
         // Bớt việc cho bộ dàn chữ và hệ thống mỗi khi gõ: không tách từ "chất lượng cao", không nối từ,
@@ -288,6 +301,7 @@ public class LineNumberEditText extends EditText {
         // Hàm này bị gọi ngay trong constructor của TextView, lúc các trường của lớp này chưa được
         // khởi tạo (index còn null) — không kiểm tra thì app sập ngay khi dựng giao diện.
         if (index == null) return;
+        textGen++;
         if (errorLine >= 0) {
             errorLine = -1;
             if (onErrorCleared != null) onErrorCleared.run();
@@ -353,11 +367,17 @@ public class LineNumberEditText extends EditText {
         // Hàm này còn bị gọi trong constructor của View, lúc các trường bên dưới chưa được khởi tạo.
         if (visibility != VISIBLE && changedView == this && flinger != null) {
             flinger.abortAnimation(); // thẻ bị ẩn khi đang trượt có quán tính: dừng hẳn để không chạy ngầm
-            fingerDown = false;
-            axisLock = LOCK_NONE;
-            swallowGesture = false;
+            endGesture();
             draggingThumb = false;
         }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (flinger != null) flinger.abortAnimation();
+        endGesture();
+        draggingThumb = false;
+        super.onDetachedFromWindow();
     }
 
     @Override
@@ -405,26 +425,54 @@ public class LineNumberEditText extends EditText {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        boolean handled = flinger != null && handleFling(e) || handleTouch(e);
-        int a = e.getActionMasked();
-        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-            // finishFling (trong handleTouch) đã đọc axisLock xong nên mới được xoá ở đây.
-            fingerDown = false;
-            axisLock = LOCK_NONE;
-        }
+        if (flinger == null) return super.onTouchEvent(e);
+        final int action = e.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) beginGesture(e);
+        if (velocity != null) velocity.addMovement(e);
+        final boolean handled = takeover ? dragScroll(e) : handleTouch(e);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) endGesture();
         return handled;
     }
 
-    /**
-     * Quyết định trục khoá từ chuyển động đầu tiên vượt ngưỡng chạm. Sau khi giữ lâu (đã vào chế độ chọn chữ)
-     * thì không khoá để kéo vùng chọn tự cuộn được mọi hướng.
-     */
-    private void decideAxisLock(MotionEvent e) {
-        float dx = Math.abs(e.getX() - lockDownX);
-        float dy = Math.abs(e.getY() - lockDownY);
-        if (Math.max(dx, dy) < touchSlop) return;
-        if (e.getEventTime() - e.getDownTime() >= ViewConfiguration.getLongPressTimeout()) axisLock = LOCK_FREE;
-        else axisLock = axisFor(dx, dy);
+    private void beginGesture(MotionEvent e) {
+        draggingThumb = false;
+        takeover = false;
+        longPressed = false;
+        stopTap = false;
+        axisLock = LOCK_NONE;
+        lockDownX = e.getX();
+        lockDownY = e.getY();
+        activePointer = e.getPointerId(0);
+        remX = 0f;
+        remY = 0f;
+        // Chạm khi chữ còn đang trượt: dừng cú trượt rồi xử lý lượt chạm này như bình thường (kéo tiếp được ngay).
+        // Bản trước nuốt luôn cả lượt chạm nên vuốt tiếp trong lúc chữ còn trôi (khoảng 1 giây sau mỗi cú vuốt) là không ăn.
+        if (!flinger.isFinished()) {
+            flinger.abortAnimation();
+            stopTap = true;
+        }
+        if (velocity == null) velocity = VelocityTracker.obtain();
+        else velocity.clear();
+    }
+
+    private void endGesture() {
+        takeover = false;
+        stopTap = false;
+        longPressed = false;
+        axisLock = LOCK_NONE;
+        activePointer = -1;
+        if (velocity != null) {
+            velocity.recycle();
+            velocity = null;
+        }
+    }
+
+    /** Giữ lâu đã mở chế độ chọn chữ thì phần kéo sau đó thuộc về TextView (mở rộng vùng chọn), không được cướp để cuộn. */
+    @Override
+    public boolean performLongClick() {
+        final boolean handled = super.performLongClick();
+        if (handled) longPressed = true;
+        return handled;
     }
 
     /** Trục khoá theo độ dịch tuyệt đối của ngón tay (adx, ady); hàm thuần để dễ kiểm thử. */
@@ -445,98 +493,181 @@ public class LineNumberEditText extends EditText {
         return lock;
     }
 
-    /** Chỉ lọc khi ngón tay đang kéo nội dung; cuộn bằng mã (gõ chữ, thanh cuộn nhanh, quán tính) đi qua nguyên vẹn. */
-    @Override
-    public void scrollTo(int x, int y) {
-        if (fingerDown && !draggingThumb) {
-            if (axisLock == LOCK_VERTICAL) x = getScrollX();
-            else if (axisLock == LOCK_HORIZONTAL) y = getScrollY();
+    /** Gửi cho TextView một sự kiện với hành động khác (dùng để huỷ lượt chạm của nó mà không để nó đặt con trỏ). */
+    private boolean superTouch(MotionEvent e, int action) {
+        MotionEvent c = MotionEvent.obtain(e);
+        c.setAction(action);
+        try {
+            return super.onTouchEvent(c);
+        } finally {
+            c.recycle();
         }
-        super.scrollTo(x, y);
     }
 
-    /** Trả về true nếu lượt chạm đã được xử lý hoàn toàn ở đây (chỉ khi đang nuốt lượt chạm dừng trượt). */
-    private boolean handleFling(MotionEvent e) {
-        int action = e.getActionMasked();
-        if (action == MotionEvent.ACTION_DOWN) {
-            fingerDown = true;
-            axisLock = LOCK_NONE;
-            lockDownX = e.getX();
-            lockDownY = e.getY();
-        } else if (action == MotionEvent.ACTION_MOVE && !draggingThumb) {
-            if (axisLock == LOCK_NONE) {
-                decideAxisLock(e);
-            } else if (axisLock != LOCK_FREE) {
-                // Đang khoá một trục mà ngón tay đã đi đủ xa theo trục kia: nhả khoá để vuốt chéo không bị "vướng".
-                axisLock = relockFor(axisLock, Math.abs(e.getX() - lockDownX), Math.abs(e.getY() - lockDownY), touchSlop);
-            }
-        }
-        if (action == MotionEvent.ACTION_DOWN) {
-            swallowGesture = false;
-            if (!flinger.isFinished()) {
-                flinger.abortAnimation();
-                swallowGesture = true;
-            }
-            downScrollX = getScrollX();
-            downScrollY = getScrollY();
-            if (velocity == null) velocity = VelocityTracker.obtain();
-            else velocity.clear();
-        }
-        if (velocity != null) velocity.addMovement(e);
-        if (swallowGesture) {
-            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) swallowGesture = false;
-            return true;
-        }
-        return false;
+    /**
+     * Khi ngón tay vượt ngưỡng chạm, tự nhận quyền cuộn: TextView tự cuộn thì mỗi lần thả tay nó lại dời con trỏ về dòng đầu
+     * tiên đang nhìn thấy (đường kẻ "dòng hiện tại" nhảy lung tung), không có khoá trục và không có quán tính. Không nhận khi
+     * đang có vùng chọn, đã giữ lâu, nhiều ngón tay hoặc dùng chuột — những trường hợp đó TextView tự lo như cũ.
+     */
+    private boolean maybeTakeOver(MotionEvent e) {
+        if (longPressed || e.getPointerCount() != 1 || e.getToolType(0) == MotionEvent.TOOL_TYPE_MOUSE) return false;
+        if (getSelectionStart() != getSelectionEnd()) return false;
+        final float dx = e.getX() - lockDownX;
+        final float dy = e.getY() - lockDownY;
+        final float adx = Math.abs(dx);
+        final float ady = Math.abs(dy);
+        if (Math.max(adx, ady) < touchSlop) return false;
+        axisLock = e.getEventTime() - e.getDownTime() >= longPressTimeout ? LOCK_FREE : axisFor(adx, ady);
+        takeover = true;
+        superTouch(e, MotionEvent.ACTION_CANCEL);
+        cancelLongPress();
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        // Gốc kéo lùi lại đúng một ngưỡng chạm để nội dung bắt đầu trôi theo ngón tay chứ không nhảy một đoạn.
+        lastX = lockDownX + Math.signum(dx) * Math.min(adx, touchSlop);
+        lastY = lockDownY + Math.signum(dy) * Math.min(ady, touchSlop);
+        activePointer = e.getPointerId(0);
+        return dragScroll(e);
     }
 
-    private void finishFling(MotionEvent e) {
+    /** Cuộn theo ngón tay (đã nhận quyền cuộn). Luôn trả về true để nhận nốt phần còn lại của lượt chạm. */
+    private boolean dragScroll(MotionEvent e) {
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE: {
+                final int idx = e.findPointerIndex(activePointer);
+                if (idx < 0) return true;
+                final float x = e.getX(idx);
+                final float y = e.getY(idx);
+                if (axisLock != LOCK_FREE && axisLock != LOCK_NONE) {
+                    // Đang khoá một trục mà ngón tay đã đi đủ xa theo trục kia: nhả khoá để vuốt chéo không bị "vướng".
+                    axisLock = relockFor(axisLock, Math.abs(x - lockDownX), Math.abs(y - lockDownY), touchSlop);
+                }
+                float dx = lastX - x;
+                float dy = lastY - y;
+                lastX = x;
+                lastY = y;
+                if (axisLock == LOCK_VERTICAL) dx = 0f;
+                else if (axisLock == LOCK_HORIZONTAL) dy = 0f;
+                // Phần lẻ dưới một điểm ảnh được dồn sang lần sau để nội dung không trôi chậm hơn ngón tay.
+                dx += remX;
+                dy += remY;
+                final int ix = (int) dx;
+                final int iy = (int) dy;
+                remX = dx - ix;
+                remY = dy - iy;
+                if (ix != 0 || iy != 0) {
+                    final int sx = getScrollX();
+                    final int sy = getScrollY();
+                    final int ny = Math.max(0, Math.min(sy + iy, maxScroll()));
+                    final int nx = clampX(sx + ix, ny); // theo các dòng sẽ nhìn thấy sau khi cuộn dọc
+                    if (nx != sx || ny != sy) scrollTo(nx, ny);
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_POINTER_DOWN: {
+                // Ngón thứ hai chạm vào: bám theo ngón mới để nội dung không nhảy.
+                final int i = e.getActionIndex();
+                activePointer = e.getPointerId(i);
+                lastX = e.getX(i);
+                lastY = e.getY(i);
+                return true;
+            }
+            case MotionEvent.ACTION_POINTER_UP: {
+                final int i = e.getActionIndex();
+                if (e.getPointerId(i) == activePointer) {
+                    final int n = i == 0 ? 1 : 0;
+                    activePointer = e.getPointerId(n);
+                    lastX = e.getX(n);
+                    lastY = e.getY(n);
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_UP:
+                finishFling();
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    /** Thả tay sau khi kéo: chạy tiếp quán tính theo vận tốc của ngón tay. */
+    private void finishFling() {
         if (velocity == null) return;
-        boolean up = e.getActionMasked() == MotionEvent.ACTION_UP;
-        if (up && (getScrollY() != downScrollY || getScrollX() != downScrollX)) {
-            velocity.computeCurrentVelocity(1000, maxFling);
-            int vx = (int) velocity.getXVelocity();
-            int vy = (int) velocity.getYVelocity();
-            if (Math.abs(vy) < minFling) vy = 0;
-            if (Math.abs(vx) < minFling) vx = 0;
-            // Đã khoá dọc/ngang lúc kéo thì quán tính cũng chỉ chạy theo trục đó; vuốt chéo chủ động (LOCK_FREE)
-            // thì trượt cả hai chiều; chưa quyết được thì chọn hướng chính để ngón tay hơi lệch không làm chữ trôi.
-            if (axisLock == LOCK_VERTICAL) vx = 0;
-            else if (axisLock == LOCK_HORIZONTAL) vy = 0;
-            else if (axisLock != LOCK_FREE) {
-                if (Math.abs(vy) >= Math.abs(vx)) vx = 0;
-                else vy = 0;
-            }
-            if (vx != 0 || vy != 0) {
-                flinger.fling(getScrollX(), getScrollY(), -vx, -vy, 0, 1 << 22, 0, Math.max(0, maxScroll()));
-                postInvalidateOnAnimation();
-            }
+        velocity.computeCurrentVelocity(1000, maxFling);
+        int vx = (int) velocity.getXVelocity(activePointer);
+        int vy = (int) velocity.getYVelocity(activePointer);
+        if (Math.abs(vy) < minFling) vy = 0;
+        if (Math.abs(vx) < minFling) vx = 0;
+        // Đã khoá dọc/ngang lúc kéo thì quán tính cũng chỉ chạy theo trục đó; vuốt chéo chủ động (LOCK_FREE)
+        // thì trượt cả hai chiều; chưa quyết được thì chọn hướng chính để ngón tay hơi lệch không làm chữ trôi.
+        if (axisLock == LOCK_VERTICAL) vx = 0;
+        else if (axisLock == LOCK_HORIZONTAL) vy = 0;
+        else if (axisLock != LOCK_FREE) {
+            if (Math.abs(vy) >= Math.abs(vx)) vx = 0;
+            else vy = 0;
         }
-        velocity.recycle();
-        velocity = null;
+        if (vx != 0 || vy != 0) {
+            flinger.fling(getScrollX(), getScrollY(), -vx, -vy, 0, 1 << 22, 0, Math.max(0, maxScroll()));
+            postInvalidateOnAnimation();
+        }
     }
 
-    /** Giới hạn cuộn ngang theo độ dài các dòng đang nhìn thấy (giống cách TextView tự giới hạn khi kéo). */
-    private int clampX(int x) {
+    // Độ rộng (mép phải) của từng dòng, nhớ lại để khỏi đo lại hàng chục dòng ở MỖI khung hình: Layout.getLineRight không
+    // nhớ gì, mỗi lần gọi là đo lại cả dòng (kể cả dòng có Tab hay dòng rất dài), mà clampX bị gọi cho thanh cuộn ngang và cho
+    // từng bước trượt quán tính. Bộ nhớ này mất hiệu lực khi văn bản, dàn chữ, cỡ chữ hoặc font đổi.
+    private float[] rightCache = new float[0];
+    private Layout rightLayout;
+    private int rightGen = -1;
+    private int rightLines = -1;
+    private float rightSize;
+    private Object rightFace;
+    private int textGen;
+
+    private float lineRight(Layout layout, int line) {
+        final int n = layout.getLineCount();
+        if (line < 0 || line >= n) return 0f;
+        if (rightLayout != layout || rightGen != textGen || rightLines != n || rightSize != getTextSize()
+                || rightFace != getTypeface()) {
+            if (rightCache.length < n) rightCache = new float[n + n / 4 + 64];
+            Arrays.fill(rightCache, 0, n, -1f);
+            rightLayout = layout;
+            rightGen = textGen;
+            rightLines = n;
+            rightSize = getTextSize();
+            rightFace = getTypeface();
+        }
+        float v = rightCache[line];
+        if (v < 0f) {
+            v = layout.getLineRight(line);
+            rightCache[line] = v;
+        }
+        return v;
+    }
+
+    /** Giới hạn cuộn ngang theo độ dài các dòng sẽ nhìn thấy khi cuộn dọc tới y (giống cách TextView tự giới hạn khi kéo). */
+    private int clampX(int x, int y) {
         Layout layout = getLayout();
         if (layout == null || x <= 0) return 0;
-        int first = layout.getLineForVertical(getScrollY());
-        int last = layout.getLineForVertical(getScrollY() + getHeight());
+        int first = layout.getLineForVertical(y);
+        int last = layout.getLineForVertical(y + getHeight());
         float right = 0;
-        for (int i = first; i <= last; i++) right = Math.max(right, layout.getLineRight(i));
+        for (int i = first; i <= last; i++) right = Math.max(right, lineRight(layout, i));
         int visible = getWidth() - getCompoundPaddingLeft() - getCompoundPaddingRight();
         int max = Math.max(0, (int) Math.ceil(right) - visible);
         return Math.min(x, max);
+    }
+
+    private int clampX(int x) {
+        return clampX(x, getScrollY());
     }
 
     @Override
     public void computeScroll() {
         super.computeScroll();
         if (flinger != null && flinger.computeScrollOffset()) {
-            int x = clampX(flinger.getCurrX());
             int y = Math.max(0, Math.min(flinger.getCurrY(), maxScroll()));
+            int x = clampX(flinger.getCurrX(), y);
             if (x == getScrollX() && y == getScrollY() && !flinger.isFinished()
-                    && (y == 0 || y == maxScroll()) && (x == 0 || x == clampX(Integer.MAX_VALUE))) {
+                    && (y == 0 || y == maxScroll()) && (x == 0 || x == clampX(Integer.MAX_VALUE, y))) {
                 flinger.abortAnimation(); // đã chạm mép: không chạy tiếp vô ích
                 return;
             }
@@ -545,9 +676,16 @@ public class LineNumberEditText extends EditText {
         }
     }
 
+    /** Thanh cuộn nhanh và các lượt chạm chưa thuộc về lớp này (chạm, giữ lâu, chọn chữ...) — phần còn lại giao cho TextView. */
     private boolean handleTouch(MotionEvent e) {
+        final int action = e.getActionMasked();
+        if (draggingThumb && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+            draggingThumb = false; // kể cả khi thanh cuộn vừa hết áp dụng (nội dung ngắn lại giữa chừng)
+            showThumb();
+            return true;
+        }
         if (thumbApplicable()) {
-            switch (e.getActionMasked()) {
+            switch (action) {
                 case MotionEvent.ACTION_DOWN: {
                     float top = thumbTop();
                     float h = thumbHeight();
@@ -573,22 +711,18 @@ public class LineNumberEditText extends EditText {
                         return true;
                     }
                     break;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    if (draggingThumb) {
-                        draggingThumb = false;
-                        showThumb();
-                        return true;
-                    }
-                    break;
                 default:
                     break;
             }
         }
-        boolean handled = super.onTouchEvent(e);
-        int a = e.getActionMasked();
-        if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) finishFling(e);
-        return handled;
+        if (draggingThumb) return true;
+        if (action == MotionEvent.ACTION_MOVE && maybeTakeOver(e)) return true;
+        if (stopTap && action == MotionEvent.ACTION_UP) {
+            // Chạm chỉ để dừng chữ đang trượt: không đặt con trỏ, không mở bàn phím.
+            superTouch(e, MotionEvent.ACTION_CANCEL);
+            return true;
+        }
+        return super.onTouchEvent(e);
     }
 
     private void drawThumb(Canvas canvas) {
@@ -702,6 +836,12 @@ public class LineNumberEditText extends EditText {
         final int offsetY = getExtendedPaddingTop();
         final float visL = getScrollX() - 2 * adv;
         final float visR = getScrollX() + getWidth() + 2 * adv;
+        if (wsModelSize != size || wsModelFace != getTypeface() || wsModelAdv != adv) {
+            wsModel = 0; // đổi cỡ chữ/font: kiểm lại mô hình cột
+            wsModelSize = size;
+            wsModelFace = getTypeface();
+            wsModelAdv = adv;
+        }
         int dots = 0;
         int tabs = 0;
         for (int line = first; line <= last && dots < WS_MAX_DOTS; line++) {
@@ -712,20 +852,18 @@ public class LineNumberEditText extends EditText {
             final float cy = baseline - 0.31f * size;
             final float left = layout.getLineLeft(line);
             boolean exact = !mono || layout.getParagraphDirection(line) != Layout.DIR_LEFT_TO_RIGHT;
-            int limit;
-            if (exact) {
-                limit = Math.min(e, s + 600);
-            } else {
-                int cols = (int) Math.ceil((visR - offsetX - left) / adv) + 1;
-                limit = Math.min(e, s + Math.max(0, cols));
-            }
+            // Đường mô hình đi từ đầu dòng tới mép phải vùng nhìn thấy; đường đo chính xác (chậm) chỉ xét tối đa 600 ký tự.
+            final float cutoff = visR - offsetX - left;
+            int limit = Math.min(e, s + (exact ? 600 : 20000));
+            float mx = 0f; // vị trí x theo mô hình tính từ đầu dòng, chỉ đúng khi !exact
             int i = s;
             while (i < limit && dots < WS_MAX_DOTS) {
+                if (!exact && mx > cutoff) break;
                 final char c = text.charAt(i);
                 if (c == ' ') {
                     int runEnd = i + 1;
                     while (runEnd < limit && text.charAt(runEnd) == ' ') runEnd++;
-                    final float x0 = exact ? offsetX + layout.getPrimaryHorizontal(i) : offsetX + left + (i - s) * adv;
+                    final float x0 = exact ? offsetX + layout.getPrimaryHorizontal(i) : offsetX + left + mx;
                     for (int k = 0; k < runEnd - i && dots < WS_MAX_DOTS; k++) {
                         final float cx = x0 + (k + 0.5f) * adv;
                         if (cx < visL) continue;
@@ -734,15 +872,22 @@ public class LineNumberEditText extends EditText {
                         wsPts[dots * 2 + 1] = cy;
                         dots++;
                     }
+                    if (!exact) mx += (runEnd - i) * adv;
                     i = runEnd;
                 } else if (c == '\t') {
-                    if (!exact) { // sau Tab, cột không còn là bội của bề rộng một ký tự: đo chính xác phần còn lại của dòng
-                        exact = true;
-                        limit = Math.min(e, Math.max(limit, s + 600));
+                    if (!exact && !tabModelOk(layout, s, e, text, adv, left, i)) {
+                        exact = true; // mô hình Tab chưa đáng tin trên máy này: đo chính xác phần còn lại
+                        limit = Math.min(e, i + 200);
                     }
-                    float x0 = offsetX + layout.getPrimaryHorizontal(i);
+                    float x0 = exact ? offsetX + layout.getPrimaryHorizontal(i) : offsetX + left + mx;
                     while (i < limit && text.charAt(i) == '\t' && tabs < WS_MAX_TABS) {
-                        final float x1 = offsetX + layout.getPrimaryHorizontal(i + 1);
+                        final float x1;
+                        if (exact) {
+                            x1 = offsetX + layout.getPrimaryHorizontal(i + 1);
+                        } else {
+                            mx = nextTab(mx);
+                            x1 = offsetX + left + mx;
+                        }
                         if (x1 >= visL && x0 <= visR) {
                             final float cell = x1 - x0;
                             final float ax0 = x0 + cell * 0.18f;
@@ -768,9 +913,13 @@ public class LineNumberEditText extends EditText {
                     }
                     if (i < limit && text.charAt(i) == '\t') i++; // hết chỗ chứa mũi tên: bỏ qua phần còn lại
                 } else {
-                    if (!exact && (c < 0x20 || c > 0x7E)) { // ký tự lạ có thể rộng khác một ô
-                        exact = true;
-                        limit = Math.min(e, Math.max(limit, s + 600));
+                    if (!exact) {
+                        if (c < 0x20 || c > 0x7E) { // ký tự lạ có thể rộng khác một ô
+                            exact = true;
+                            limit = Math.min(e, i + 200);
+                        } else {
+                            mx += adv;
+                        }
                     }
                     i++;
                 }
@@ -778,6 +927,36 @@ public class LineNumberEditText extends EditText {
         }
         if (dots > 0) canvas.drawPoints(wsPts, 0, dots * 2, wsDotPaint);
         if (tabs > 0) canvas.drawLines(wsTabPts, 0, tabs * 12, wsTabPaint);
+    }
+
+    // Mô hình cột cho dòng chỉ có ASCII trong font đều bề ngang: ký tự thường rộng `adv`, Tab nhảy tới bội số kế tiếp của 20px
+    // tính từ đầu dòng (Layout.TAB_INCREMENT). Trước đây cứ gặp Tab là cả phần còn lại của dòng phải đo bằng
+    // getPrimaryHorizontal (mỗi lần đo lại cả đoạn đầu dòng), nên file thụt lề bằng Tab bật "Hiện ký tự ẩn" bị chậm hẳn.
+    // Mô hình được kiểm một lần cho mỗi (cỡ chữ, font) bằng cách đo thật một đoạn dòng; lệch thì quay về đo chính xác.
+    private static final float TAB_INCREMENT = 20f;
+    private int wsModel; // 0 = chưa kiểm, 1 = khớp với Layout, 2 = lệch
+    private float wsModelSize;
+    private Object wsModelFace;
+    private float wsModelAdv;
+
+    static float nextTab(float x) {
+        return ((int) ((x + TAB_INCREMENT) / TAB_INCREMENT)) * TAB_INCREMENT;
+    }
+
+    private boolean tabModelOk(Layout layout, int s, int e, CharSequence text, float adv, float left, int tabIdx) {
+        if (wsModel != 0) return wsModel == 1;
+        final int p = Math.min(e - 1, tabIdx + 64);
+        if (p <= tabIdx) return false; // Tab nằm sát cuối dòng: để dòng khác quyết định
+        float mx = 0f;
+        for (int k = s; k < p; k++) {
+            final char ch = text.charAt(k);
+            if (ch == '\t') mx = nextTab(mx);
+            else if (ch >= 0x20 && ch <= 0x7E) mx += adv;
+            else return false; // dòng có ký tự lạ không dùng để kiểm
+        }
+        final float real = layout.getPrimaryHorizontal(p) - left;
+        wsModel = Math.abs(real - mx) <= 0.75f ? 1 : 2;
+        return wsModel == 1;
     }
 
     @Override
@@ -944,7 +1123,13 @@ public class LineNumberEditText extends EditText {
                     continue;
                 }
                 paint.setColor(ln == caretLogical ? bright : dim);
-                canvas.drawText(String.valueOf(ln + 1), numRight, layout.getLineBaseline(i) + offsetY, paint);
+                int pos = numBuf.length;
+                int v = ln + 1;
+                do {
+                    numBuf[--pos] = (char) ('0' + v % 10);
+                    v /= 10;
+                } while (v > 0);
+                canvas.drawText(numBuf, pos, numBuf.length - pos, numRight, layout.getLineBaseline(i) + offsetY, paint);
             }
         }
     }

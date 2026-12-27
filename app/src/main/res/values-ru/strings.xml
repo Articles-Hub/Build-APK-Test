@@ -368,4 +368,20 @@
     <string name="try_on_now">ВКЛЮЧИТЬ СЕЙЧАС</string>
     <string name="try_off_now">ВЫКЛЮЧИТЬ СЕЙЧАС</string>
     <string name="cancel_full">Отмена</string>
+    <string name="lang_search_hint">Поиск языка (напр. lua, html, py)…</string>
+    <string name="lang_hdr_popular">Популярные</string>
+    <string name="lang_hdr_all">Все языки</string>
+    <string name="lang_auto_now">Определён: %1$s</string>
+    <string name="lang_auto_plain">Обычный текст – без подсветки</string>
+    <string name="lang_no_match">Нет языков, подходящих под «%1$s»</string>
+    <string name="lang_clear">Очистить поиск</string>
+    <string name="fb_search_hint">Поиск файлов и папок…</string>
+    <string name="fb_search_cd">Поиск</string>
+    <string name="fb_mode_mini">Боковая панель</string>
+    <string name="fb_mode_full">Во весь экран</string>
+    <string name="fb_new_file">Новый файл</string>
+    <string name="fb_file_name">Имя файла</string>
+    <string name="fb_multi">Выбрать несколько</string>
+    <string name="fb_no_match">Нет файлов, подходящих под «%1$s»</string>
+    <string name="fb_exists">«%1$s» уже существует</string>
 </resources>

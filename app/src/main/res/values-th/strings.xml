@@ -368,4 +368,20 @@
     <string name="try_on_now">เปิดเลย</string>
     <string name="try_off_now">ปิดเลย</string>
     <string name="cancel_full">ยกเลิก</string>
+    <string name="lang_search_hint">ค้นหาภาษา (เช่น lua, html, py)…</string>
+    <string name="lang_hdr_popular">ยอดนิยม</string>
+    <string name="lang_hdr_all">ทุกภาษา</string>
+    <string name="lang_auto_now">ตรวจพบ: %1$s</string>
+    <string name="lang_auto_plain">ข้อความธรรมดา – ไม่มีสี</string>
+    <string name="lang_no_match">ไม่พบภาษาที่ตรงกับ “%1$s”</string>
+    <string name="lang_clear">ล้างการค้นหา</string>
+    <string name="fb_search_hint">ค้นหาไฟล์และโฟลเดอร์…</string>
+    <string name="fb_search_cd">ค้นหา</string>
+    <string name="fb_mode_mini">แผงด้านข้าง</string>
+    <string name="fb_mode_full">เต็มหน้าจอ</string>
+    <string name="fb_new_file">ไฟล์ใหม่</string>
+    <string name="fb_file_name">ชื่อไฟล์</string>
+    <string name="fb_multi">เลือกหลายไฟล์</string>
+    <string name="fb_no_match">ไม่พบไฟล์ที่ตรงกับ “%1$s”</string>
+    <string name="fb_exists">มี “%1$s” อยู่แล้ว</string>
 </resources>

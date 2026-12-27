@@ -368,4 +368,20 @@
     <string name="try_on_now">今すぐオンにする</string>
     <string name="try_off_now">今すぐオフにする</string>
     <string name="cancel_full">キャンセル</string>
+    <string name="lang_search_hint">言語を検索（例: lua, html, py）…</string>
+    <string name="lang_hdr_popular">人気</string>
+    <string name="lang_hdr_all">すべての言語</string>
+    <string name="lang_auto_now">検出: %1$s</string>
+    <string name="lang_auto_plain">プレーンテキスト（色なし）</string>
+    <string name="lang_no_match">「%1$s」に一致する言語がありません</string>
+    <string name="lang_clear">検索をクリア</string>
+    <string name="fb_search_hint">ファイルとフォルダを検索…</string>
+    <string name="fb_search_cd">検索</string>
+    <string name="fb_mode_mini">サイドパネル</string>
+    <string name="fb_mode_full">全画面</string>
+    <string name="fb_new_file">新規ファイル</string>
+    <string name="fb_file_name">ファイル名</string>
+    <string name="fb_multi">複数選択</string>
+    <string name="fb_no_match">「%1$s」に一致するファイルがありません</string>
+    <string name="fb_exists">「%1$s」は既に存在します</string>
 </resources>

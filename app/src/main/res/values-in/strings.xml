@@ -368,4 +368,20 @@
     <string name="try_on_now">AKTIFKAN SEKARANG</string>
     <string name="try_off_now">NONAKTIFKAN SEKARANG</string>
     <string name="cancel_full">Batal</string>
+    <string name="lang_search_hint">Cari bahasa (mis. lua, html, py)…</string>
+    <string name="lang_hdr_popular">Populer</string>
+    <string name="lang_hdr_all">Semua bahasa</string>
+    <string name="lang_auto_now">Terdeteksi: %1$s</string>
+    <string name="lang_auto_plain">Teks biasa – tanpa warna</string>
+    <string name="lang_no_match">Tidak ada bahasa yang cocok dengan “%1$s”</string>
+    <string name="lang_clear">Hapus pencarian</string>
+    <string name="fb_search_hint">Cari file dan folder…</string>
+    <string name="fb_search_cd">Cari</string>
+    <string name="fb_mode_mini">Panel samping</string>
+    <string name="fb_mode_full">Layar penuh</string>
+    <string name="fb_new_file">File baru</string>
+    <string name="fb_file_name">Nama file</string>
+    <string name="fb_multi">Pilih banyak</string>
+    <string name="fb_no_match">Tidak ada file yang cocok dengan “%1$s”</string>
+    <string name="fb_exists">“%1$s” sudah ada</string>
 </resources>

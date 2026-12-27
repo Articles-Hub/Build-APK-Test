@@ -2949,22 +2949,17 @@ public class MainActivity extends Activity {
     }
 
     private void chooseLanguage() {
-        final List<String> names = Langs.names();
-        String[] items = new String[names.size() + 1];
-        items[0] = getString(R.string.lang_auto);
-        for (int i = 0; i < names.size(); i++) items[i + 1] = names.get(i);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.lang_pick)
-                .setItems(items, new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface di, int which) {
-                        cur().langOverride = which == 0 ? null : names.get(which - 1);
-                        configureHighlight(true);
-                        updateStatus();
-                        updateRunButton();
-                    }
-                })
-                .show();
+        // Hộp thoại có ô tìm nhanh, hàng AUTO, nhóm phổ biến và huy hiệu màu cho từng ngôn ngữ (LangDialog).
+        Lang auto = Langs.forFile(cur().fileName());
+        LangDialog.show(this, cur().langOverride, auto == null ? null : auto.name, new LangDialog.Listener() {
+            @Override
+            public void onPick(String name) {
+                cur().langOverride = name;
+                configureHighlight(true);
+                updateStatus();
+                updateRunButton();
+            }
+        });
     }
 
     // =====================================================================

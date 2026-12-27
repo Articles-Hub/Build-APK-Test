@@ -23,4 +23,16 @@
         <item name="android:colorAccent">#009688</item>
         <item name="android:windowBackground">#000000</item>
     </style>
+
+    <!-- Hộp thoại Mở file dạng ngăn kéo: trượt vào / ra từ mép phải -->
+    <style name="FbDrawerAnim" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/fb_drawer_in</item>
+        <item name="android:windowExitAnimation">@anim/fb_drawer_out</item>
+    </style>
+
+    <!-- Không hiệu ứng cửa sổ (khi đổi qua lại giữa ngăn kéo và toàn màn hình) -->
+    <style name="FbNoAnim" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@null</item>
+        <item name="android:windowExitAnimation">@null</item>
+    </style>
 </resources>

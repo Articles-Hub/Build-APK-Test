@@ -368,4 +368,20 @@
     <string name="try_on_now">BẬT NGAY</string>
     <string name="try_off_now">TẮT NGAY</string>
     <string name="cancel_full">Hủy bỏ</string>
+    <string name="lang_search_hint">Tìm nhanh ngôn ngữ (VD: lua, html, py)…</string>
+    <string name="lang_hdr_popular">Phổ biến</string>
+    <string name="lang_hdr_all">Tất cả ngôn ngữ</string>
+    <string name="lang_auto_now">Đang nhận: %1$s</string>
+    <string name="lang_auto_plain">Văn bản thường – không tô màu</string>
+    <string name="lang_no_match">Không có ngôn ngữ nào khớp “%1$s”</string>
+    <string name="lang_clear">Xóa ô tìm kiếm</string>
+    <string name="fb_search_hint">Tìm nhanh tên file, thư mục…</string>
+    <string name="fb_search_cd">Tìm kiếm</string>
+    <string name="fb_mode_mini">Ngăn trượt gọn</string>
+    <string name="fb_mode_full">Toàn màn hình</string>
+    <string name="fb_new_file">File mới</string>
+    <string name="fb_file_name">Tên file</string>
+    <string name="fb_multi">Chọn nhiều</string>
+    <string name="fb_no_match">Không có file nào khớp “%1$s”</string>
+    <string name="fb_exists">“%1$s” đã tồn tại</string>
 </resources>
