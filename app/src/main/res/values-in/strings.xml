@@ -384,4 +384,10 @@
     <string name="fb_multi">Pilih banyak</string>
     <string name="fb_no_match">Tidak ada file yang cocok dengan “%1$s”</string>
     <string name="fb_exists">“%1$s” sudah ada</string>
+    <string name="loading_file">Memuat file…</string>
+    <string name="about_tagline">Editor teks dan kode yang ringan dan cepat untuk Android</string>
+    <string name="about_btn_github">Buka di GitHub</string>
+    <string name="about_btn_releases">Rilis dan unduhan</string>
+    <string name="about_btn_issues">Laporkan masalah atau ide</string>
+    <string name="about_no_browser">Browser tidak ditemukan. Buka tautan ini secara manual: %1$s</string>
 </resources>

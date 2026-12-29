@@ -109,14 +109,28 @@ final class LocalFiles {
         }
     }
 
-    /** Thư mục mở lần trước (nếu còn), không thì bộ nhớ trong. */
+    /** Thư mục duyệt lần trước (nếu còn), không thì Workspace (khi đã có quyền), không thì bộ nhớ trong. */
     static File startDir(Context c) {
         String last = Prefs.get(c).getString(Prefs.LAST_DIR, "");
         if (last != null && !last.isEmpty()) {
             File f = new File(last);
             if (f.isDirectory()) return f;
         }
+        if (hasAccess(c)) {
+            File w = workspace();
+            if (w != null) return w;
+        }
         return primary();
+    }
+
+    /**
+     * Thư mục chứa tệp đang mở (nếu tệp nằm trên bộ nhớ máy và thư mục còn tồn tại), không thì null. Hộp thoại Mở
+     * bắt đầu ở đây: đang sửa script trong Delta/Autoexecute thì mở file là thấy ngay các script cùng thư mục.
+     */
+    static File dirOf(File file) {
+        if (file == null) return null;
+        File p = file.getParentFile();
+        return p != null && p.isDirectory() ? p : null;
     }
 
     static void rememberDir(Context c, File dir) {

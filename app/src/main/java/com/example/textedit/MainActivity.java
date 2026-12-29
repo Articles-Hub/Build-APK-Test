@@ -243,6 +243,19 @@ public class MainActivity extends Activity {
         errorText = (TextView) findViewById(R.id.error_text);
         errorGo = (TextView) findViewById(R.id.error_go);
         ((ImageView) findViewById(R.id.error_close)).setColorFilter(0xFFFFFFFF);
+        errorBar.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (v.getVisibility() == View.VISIBLE && (b - t) != (ob - ot)) { // chữ lỗi dài ngắn khác nhau
+                    v.post(new Runnable() {
+                        @Override
+                        public void run() {
+                            syncErrorInset();
+                        }
+                    });
+                }
+            }
+        });
         findViewById(R.id.error_close).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -956,11 +969,15 @@ public class MainActivity extends Activity {
         e.setOnErrorCleared(new Runnable() {
             @Override
             public void run() {
-                if (e == editor) errorBar.setVisibility(View.GONE); // văn bản vừa bị sửa: dấu lỗi trong ô soạn thảo đã tự mất
+                if (e == editor) { // văn bản vừa bị sửa: dấu lỗi trong ô soạn thảo đã tự mất
+                    errorBar.setVisibility(View.GONE);
+                    syncErrorInset();
+                }
             }
         });
         styleEditor(e, Prefs.get(this));
         applyKeyboardMode(e, prefSuggest);
+        e.setBottomInset(errorInset);
         int at = errorBar == null ? -1 : bgRoot.indexOfChild(errorBar);
         if (at < 0) bgRoot.addView(e);
         else bgRoot.addView(e, at);
@@ -1241,6 +1258,7 @@ public class MainActivity extends Activity {
 
     private void refreshDirty() {
         Doc c = cur();
+        c.updateSame(editor.getText()); // gõ rồi xoá về đúng bản đã lưu thì dấu * tự mất
         boolean d = c.dirty();
         if (d != lastDirty) {
             lastDirty = d;
@@ -1505,46 +1523,19 @@ public class MainActivity extends Activity {
         return sb.toString();
     }
 
-    /** Tăng hoặc giảm thụt lề cho các dòng đang chọn. */
+    /**
+     * Tăng hoặc giảm thụt lề cho các dòng đang chọn (hoặc dòng đang có con trỏ). Thụt vào chạy cả trên dòng trống;
+     * quy tắc nằm trong IndentOps để kiểm thử được.
+     */
     private void shiftIndent(boolean indent) {
-        String text = editor.getText().toString();
-        int selStart = editor.getSelectionStart();
-        int selEnd = editor.getSelectionEnd();
-        int a = Math.max(0, Math.min(selStart, selEnd));
-        int b = Math.max(0, Math.max(selStart, selEnd));
-        boolean hadSelection = a != b;
-
-        int ls = text.lastIndexOf('\n', a - 1) + 1;
-        int le = b;
-        if (b > a && text.charAt(b - 1) == '\n') le = b - 1;
-        int end = text.indexOf('\n', le);
-        if (end < 0) end = text.length();
-
-        String pad = indentUnit();
-        String[] lines = text.substring(ls, end).split("\n", -1);
-        StringBuilder sb = new StringBuilder();
-        int firstDelta = 0;
-        for (int i = 0; i < lines.length; i++) {
-            String line = lines[i];
-            String result;
-            if (indent) {
-                result = line.isEmpty() ? line : pad + line;
-            } else {
-                int k = 0;
-                while (k < tabSize && k < line.length() && line.charAt(k) == ' ') k++;
-                if (k == 0 && line.startsWith("\t")) k = 1;
-                result = line.substring(k);
-            }
-            if (i == 0) firstDelta = result.length() - line.length();
-            if (i > 0) sb.append('\n');
-            sb.append(result);
+        if (blockedByReadOnly()) return;
+        Editable ed = editor.getText();
+        IndentOps.Result r = IndentOps.shift(ed, editor.getSelectionStart(), editor.getSelectionEnd(), indent,
+                indentUnit(), tabSize);
+        if (!TextUtils.equals(ed.subSequence(r.start, r.end), r.replacement)) {
+            edit(r.start, r.end, r.replacement);
         }
-        edit(ls, end, sb);
-        if (hadSelection) {
-            editor.setSelection(ls, ls + sb.length());
-        } else {
-            editor.setSelection(Math.max(ls, a + firstDelta));
-        }
+        editor.setSelection(r.selStart, r.selEnd);
     }
 
     // =====================================================================
@@ -2289,11 +2280,27 @@ public class MainActivity extends Activity {
         browseLocal(null);
     }
 
+    /** Tệp đang mở ở thẻ hiện tại nếu nó nằm trên bộ nhớ máy (không phải SAF / máy chủ / Git), không thì null. */
+    private File activeFile() {
+        if (sDocs.isEmpty()) return null;
+        Backend b = cur().backend;
+        return b instanceof Backends.Local ? ((Backends.Local) b).file : null;
+    }
+
+    /**
+     * Thư mục bắt đầu của hộp thoại Mở: thư mục chứa tệp đang sửa (như QuickEdit), không có thì thư mục duyệt lần
+     * trước, không có nữa thì Workspace.
+     */
+    private File openStartDir() {
+        File here = LocalFiles.dirOf(activeFile());
+        return here != null ? here : LocalFiles.startDir(this);
+    }
+
     private void browseLocal(final File start) {
         withStorageAccess(new Runnable() {
             @Override
             public void run() {
-                FileBrowser.showOpen(MainActivity.this, start != null ? start : LocalFiles.startDir(MainActivity.this),
+                FileBrowser.showOpen(MainActivity.this, start != null ? start : openStartDir(), activeFile(),
                         new FileBrowser.OpenListener() {
                             @Override
                             public void onOpen(List<File> files) {
@@ -2447,6 +2454,45 @@ public class MainActivity extends Activity {
         String eol; // kiểu xuống dòng gốc của file (null nếu file không có dòng nào)
     }
 
+    // ---------- vòng xoay "Đang tải tệp…" ----------
+
+    private View loadingBox;
+    private int loadingCount;
+
+    private void showLoading() {
+        loadingCount++;
+        if (loadingBox == null) {
+            LinearLayout box = new LinearLayout(this);
+            box.setOrientation(LinearLayout.HORIZONTAL);
+            box.setGravity(Gravity.CENTER_VERTICAL);
+            box.setPadding(dp(18), dp(14), dp(22), dp(14));
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(0xEE263238);
+            shape.setCornerRadius(dp(14));
+            box.setBackground(shape);
+            box.setElevation(dp(10));
+            android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
+            pb.setIndeterminate(true);
+            box.addView(pb, new LinearLayout.LayoutParams(dp(28), dp(28)));
+            TextView t = new TextView(this);
+            t.setText(R.string.loading_file);
+            t.setTextColor(Color.WHITE);
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            t.setPadding(dp(14), 0, 0, 0);
+            box.addView(t);
+            loadingBox = box;
+            bgRoot.addView(box, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        }
+        loadingBox.setVisibility(View.VISIBLE);
+        loadingBox.bringToFront();
+    }
+
+    private void hideLoading() {
+        loadingCount = Math.max(0, loadingCount - 1);
+        if (loadingCount == 0 && loadingBox != null) loadingBox.setVisibility(View.GONE);
+    }
+
     /** Đọc file ở luồng nền, nhận diện bảng mã, rồi mở trong một thẻ mới. */
     private void openBackend(final Backend b) {
         openBackend(b, null);
@@ -2469,7 +2515,7 @@ public class MainActivity extends Activity {
                 return;
             }
         }
-        Toast.makeText(this, R.string.loading, Toast.LENGTH_SHORT).show();
+        showLoading();
         Net.run(new Net.Task<Loaded>() {
             @Override
             public Loaded call() throws Exception {
@@ -2486,20 +2532,34 @@ public class MainActivity extends Activity {
             @Override
             public void done(Loaded l, Exception err) {
                 if (err != null) {
+                    hideLoading();
                     Toast.makeText(MainActivity.this,
                             getString(R.string.open_failed) + ": " + err.getMessage(), Toast.LENGTH_LONG).show();
                     return;
                 }
-                Doc d = newDoc();
+                final Doc d = newDoc();
                 d.backend = b;
                 d.text = l.text;
+                d.markBaseline(l.text);
                 d.charset = l.enc.charset;
                 d.bom = l.enc.bomLength > 0;
                 if (l.eol != null) d.eol = l.eol;
                 Recent.add(MainActivity.this, b);
-                addDoc(d);
-                refreshDrawer();
-                if (afterOpen != null) afterOpen.run();
+                // Đọc và giải mã đã xong ở luồng nền; phần nặng còn lại (dựng chữ vào ô) chạy ở khung hình kế tiếp để vòng
+                // xoay "Đang tải tệp…" kịp hiện thay vì màn hình đứng im.
+                uiHandler.post(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (isDestroyed()) return;
+                        try {
+                            addDoc(d);
+                            refreshDrawer();
+                        } finally {
+                            hideLoading();
+                        }
+                        if (afterOpen != null) afterOpen.run();
+                    }
+                });
             }
         });
     }
@@ -2569,6 +2629,8 @@ public class MainActivity extends Activity {
                 d.undo.markSavedAt(token);
                 d.encodingChanged = false;
                 d.forceDirty = false;
+                d.markBaseline(plain);
+                d.updateSame(textOf(d)); // đã gõ thêm trong lúc lưu thì vẫn là "chưa lưu"
                 Recent.add(MainActivity.this, b);
                 if (isDestroyed()) return;
                 if (!silent) Toast.makeText(MainActivity.this, R.string.saved, Toast.LENGTH_SHORT).show();
@@ -2932,6 +2994,7 @@ public class MainActivity extends Activity {
                         d.forceDirty = false;
                         d.undo.clear();
                         d.text = l.text;
+                        d.markBaseline(l.text);
                         d.selStart = 0;
                         d.selEnd = 0;
                         d.scrollX = 0;
@@ -3224,6 +3287,7 @@ public class MainActivity extends Activity {
             }
         });
         errorBar.setVisibility(View.VISIBLE);
+        syncErrorInset();
         editor.setErrorLine(line - 1);
         gotoLine(line, 1);
     }
@@ -3231,6 +3295,16 @@ public class MainActivity extends Activity {
     private void clearIssue() {
         if (errorBar != null) errorBar.setVisibility(View.GONE);
         if (editor != null) editor.setErrorLine(-1);
+        syncErrorInset();
+    }
+
+    /** Thanh lỗi nổi đè lên đáy ô soạn thảo: khi nó hiện thì chừa chỗ để dòng cuối cuộn lên trên được; ẩn thì trả về 0. */
+    private int errorInset;
+
+    private void syncErrorInset() {
+        int inset = errorBar != null && errorBar.getVisibility() == View.VISIBLE ? errorBar.getHeight() + dp(16) : 0;
+        errorInset = inset;
+        for (LineNumberEditText e : editors) e.setBottomInset(inset);
     }
 
     private String issueText(CodeChecker.Issue is) {
@@ -3498,7 +3572,7 @@ public class MainActivity extends Activity {
         drawerList.addView(head);
 
         // Nhóm 1
-        drawerItem("\uD83D\uDD52", getString(R.string.drawer_recent), fg, new Runnable() {
+        drawerItem(R.drawable.ic_dr_recent, getString(R.string.drawer_recent), fg, new Runnable() {
             @Override
             public void run() {
                 showRecentDialog();
@@ -3506,52 +3580,34 @@ public class MainActivity extends Activity {
         });
         drawerDivider();
 
-        // Nhóm 2: bộ nhớ máy
-        drawerItem("\u2B50", getString(R.string.drawer_workspace), fg, new Runnable() {
+        // Nhóm 2: chỉ giữ Workspace và Thẻ nhớ (Delta / Fluxus / Download / Bộ nhớ trong / root đã bỏ: đã có tab "Bộ nhớ
+        // máy" và các lối tắt thư mục ngay trong hộp thoại Mở).
+        drawerItem(R.drawable.ic_dr_workspace, getString(R.string.drawer_workspace), fg, new Runnable() {
             @Override
             public void run() {
+                // Đang sửa một tệp trên máy thì "Workspace" mở thẳng thư mục của tệp đó; chưa có thì mới tới TextEditWorkspace.
+                File here = LocalFiles.dirOf(activeFile());
                 File w = LocalFiles.hasAccess(MainActivity.this) ? LocalFiles.workspace() : null;
-                browseLocal(w != null ? w : LocalFiles.primary());
+                browseLocal(here != null ? here : w != null ? w : LocalFiles.primary());
             }
         });
-        // L\u1ED1i t\u1EAFt t\u1EDBi th\u01B0 m\u1EE5c script c\u1EE7a tr\u00ECnh ch\u1EA1y Roblox (Delta, Fluxus) v\u00E0 Download \u2014 ch\u1EC9 hi\u1EC7n th\u01B0 m\u1EE5c \u0111ang c\u00F3.
-        for (final File q : LocalFiles.quickPlaces(this, false)) {
-            drawerItem("\uD83D\uDCC1", q.getName(), fg, new Runnable() {
-                @Override
-                public void run() {
-                    browseLocal(q);
-                }
-            });
-        }
-        drawerItem("\uD83D\uDCF1", getString(R.string.drawer_internal), fg, new Runnable() {
-            @Override
-            public void run() {
-                browseLocal(LocalFiles.primary());
-            }
-        });
-        drawerItem("\uD83D\uDCBE", getString(R.string.drawer_sd), fg, new Runnable() {
+        drawerItem(R.drawable.ic_dr_sd, getString(R.string.drawer_sd), fg, new Runnable() {
             @Override
             public void run() {
                 openSdCard();
             }
         });
-        drawerItem("#", getString(R.string.drawer_root), fg, new Runnable() {
-            @Override
-            public void run() {
-                openRoot();
-            }
-        });
         drawerDivider();
 
         // Nhóm 3: mạng và đám mây
-        drawerItem("\uD83D\uDDA5", getString(R.string.drawer_ftp), fg, server(0));
-        drawerItem("\uD83D\uDD11", getString(R.string.drawer_sftp), fg, server(2));
-        drawerItem("\uD83D\uDC19", getString(R.string.drawer_github), fg, server(3));
-        drawerItem("\uD83E\uDD8A", getString(R.string.drawer_gitlab), fg, server(4));
-        drawerItem("\u2601", getString(R.string.drawer_drive), fg, cloud("com.google.android.apps.docs", R.string.drawer_drive));
-        drawerItem("\u2601", getString(R.string.drawer_dropbox), fg, cloud("com.dropbox.android", R.string.drawer_dropbox));
-        drawerItem("\u2601", getString(R.string.drawer_onedrive), fg, cloud("com.microsoft.skydrive", R.string.drawer_onedrive));
-        drawerItem("\uD83D\uDDC2", getString(R.string.drawer_system_picker), fg, new Runnable() {
+        drawerItem(R.drawable.ic_dr_ftp, getString(R.string.drawer_ftp), fg, server(0));
+        drawerItem(R.drawable.ic_dr_sftp, getString(R.string.drawer_sftp), fg, server(2));
+        drawerItem(R.drawable.ic_dr_github, getString(R.string.drawer_github), fg, server(3));
+        drawerItem(R.drawable.ic_dr_gitlab, getString(R.string.drawer_gitlab), fg, server(4));
+        drawerItem(R.drawable.ic_dr_drive, getString(R.string.drawer_drive), fg, cloud("com.google.android.apps.docs", R.string.drawer_drive));
+        drawerItem(R.drawable.ic_dr_dropbox, getString(R.string.drawer_dropbox), fg, cloud("com.dropbox.android", R.string.drawer_dropbox));
+        drawerItem(R.drawable.ic_dr_onedrive, getString(R.string.drawer_onedrive), fg, cloud("com.microsoft.skydrive", R.string.drawer_onedrive));
+        drawerItem(R.drawable.ic_dr_picker, getString(R.string.drawer_system_picker), fg, new Runnable() {
             @Override
             public void run() {
                 pickFileAt(null);
@@ -3560,13 +3616,13 @@ public class MainActivity extends Activity {
         drawerDivider();
 
         // Nhóm 4
-        drawerItem("\u2699", getString(R.string.action_settings), fg, new Runnable() {
+        drawerItem(R.drawable.ic_dr_settings, getString(R.string.action_settings), fg, new Runnable() {
             @Override
             public void run() {
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             }
         });
-        drawerItem("\u2139", getString(R.string.drawer_about), fg, new Runnable() {
+        drawerItem(R.drawable.ic_dr_about, getString(R.string.drawer_about), fg, new Runnable() {
             @Override
             public void run() {
                 showAbout();
@@ -3574,18 +3630,9 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Trang Giới thiệu toàn màn hình có hoạt ảnh và nút mở thẳng GitHub (xem AboutDialog). */
     private void showAbout() {
-        String ver = "";
-        try {
-            ver = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        } catch (Exception ignored) {
-            // không có số phiên bản thì để trống
-        }
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.about_title)
-                .setMessage(getString(R.string.about_body, ver == null ? "" : ver))
-                .setPositiveButton(R.string.close, null)
-                .show();
+        AboutDialog.show(this);
     }
 
     /** Danh sách file gần đây: tên file chữ to, đường dẫn chữ nhỏ màu xám, biểu tượng thùng rác để xóa sạch. */
@@ -3730,25 +3777,23 @@ public class MainActivity extends Activity {
         drawerList.addView(v, lp);
     }
 
-    private void drawerItem(String icon, String text, int color, final Runnable action) {
+    private void drawerItem(int iconRes, String text, int color, final Runnable action) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(20), dp(13), dp(20), dp(13));
+        row.setPadding(dp(18), dp(10), dp(20), dp(10));
         row.setBackgroundResource(android.R.drawable.list_selector_background);
-        TextView ic = new TextView(this);
-        ic.setText(icon);
-        ic.setTextColor(color);
-        ic.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        ic.setGravity(Gravity.CENTER);
-        row.addView(ic, new LinearLayout.LayoutParams(dp(32), LinearLayout.LayoutParams.WRAP_CONTENT));
+        ImageView ic = new ImageView(this);
+        ic.setImageResource(iconRes); // icon vector gốc (res/drawable/ic_dr_*), không dùng emoji
+        ic.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        row.addView(ic, new LinearLayout.LayoutParams(dp(32), dp(32)));
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextColor(color);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.MIDDLE);
-        t.setPadding(dp(14), 0, 0, 0);
+        t.setPadding(dp(16), 0, 0, 0);
         row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         row.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -3941,6 +3986,10 @@ public class MainActivity extends Activity {
                 return getString(R.string.mb_act_tab);
             case MiniBar.UNTAB:
                 return getString(R.string.mb_act_untab);
+            case MiniBar.INDENT:
+                return getString(R.string.pp_indent);
+            case MiniBar.OUTDENT:
+                return getString(R.string.pp_outdent);
             case MiniBar.PASTE:
                 return getString(R.string.mb_act_paste);
             case MiniBar.COPY:
@@ -3977,6 +4026,10 @@ public class MainActivity extends Activity {
                 if (blockedByReadOnly()) return;
                 if (!editor.hasFocus()) editor.requestFocus();
                 tabKey(MiniBar.UNTAB.equals(a));
+            } else if (MiniBar.INDENT.equals(a) || MiniBar.OUTDENT.equals(a)) {
+                if (blockedByReadOnly()) return;
+                if (!editor.hasFocus()) editor.requestFocus();
+                shiftIndent(MiniBar.INDENT.equals(a));
             } else if (MiniBar.PASTE.equals(a)) {
                 if (!blockedByReadOnly()) pasteText();
             } else if (MiniBar.COPY.equals(a)) {

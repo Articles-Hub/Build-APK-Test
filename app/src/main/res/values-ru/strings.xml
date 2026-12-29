@@ -384,4 +384,10 @@
     <string name="fb_multi">Выбрать несколько</string>
     <string name="fb_no_match">Нет файлов, подходящих под «%1$s»</string>
     <string name="fb_exists">«%1$s» уже существует</string>
+    <string name="loading_file">Загрузка файла…</string>
+    <string name="about_tagline">Лёгкий и быстрый текстовый и кодовый редактор для Android</string>
+    <string name="about_btn_github">Открыть на GitHub</string>
+    <string name="about_btn_releases">Релизы и загрузки</string>
+    <string name="about_btn_issues">Сообщить о проблеме или идее</string>
+    <string name="about_no_browser">Браузер не найден. Откройте ссылку вручную: %1$s</string>
 </resources>

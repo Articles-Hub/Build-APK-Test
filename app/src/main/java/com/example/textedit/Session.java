@@ -358,6 +358,9 @@ final class Session {
                 doc.scrollY = o.optInt("sy", 0);
                 doc.langOverride = o.has("lang") ? o.getString("lang") : null;
                 if (doc.backend == null && doc.name.isEmpty()) doc.name = null;
+                // Thẻ sạch: văn bản đọc lại chính là bản đã lưu. Thẻ file còn thay đổi chưa lưu: không biết bản đã lưu.
+                if (!doc.forceDirty) doc.markBaseline(doc.text);
+                else if (doc.backend != null) doc.forgetBaseline();
                 out.add(doc);
             }
             if (out.isEmpty()) return null;

@@ -82,12 +82,18 @@ final class FileBrowser {
      * cloudMenu: chạy khi chạm tab "Đám mây / Git" (trình duyệt tự đóng trước); có thể null.
      */
     static void showOpen(Activity a, File start, OpenListener l, Runnable systemPicker, Runnable cloudMenu) {
-        new FileBrowser(a, false, start, null, l, null, systemPicker, cloudMenu, true).show();
+        showOpen(a, start, null, l, systemPicker, cloudMenu);
+    }
+
+    /** current: tệp đang mở trong ô soạn thảo (nếu có) — được tô nổi và cuộn tới khi thư mục của nó hiện ra. */
+    static void showOpen(Activity a, File start, File current, OpenListener l, Runnable systemPicker,
+                         Runnable cloudMenu) {
+        new FileBrowser(a, false, start, current, null, l, null, systemPicker, cloudMenu, true).show();
     }
 
     static void showSave(Activity a, File start, String name, SaveListener l, Runnable systemPicker,
                          Runnable cloudMenu) {
-        new FileBrowser(a, true, start, name, null, l, systemPicker, cloudMenu, true).show();
+        new FileBrowser(a, true, start, null, name, null, l, systemPicker, cloudMenu, true).show();
     }
 
     private final Activity act;
@@ -130,6 +136,7 @@ final class FileBrowser {
     private boolean fieldsBusy;          // đang điền ô tên/đuôi bằng code, không tính là người dùng sửa
     private BaseAdapter adapter;
     private File start;
+    private final File current;          // tệp đang mở trong ô soạn thảo (có thể null)
 
     // Tìm kiếm lọc tức thì
     private LinearLayout searchBar;
@@ -146,8 +153,9 @@ final class FileBrowser {
 
     private final TextView[] tabViews = new TextView[3];
 
-    private FileBrowser(Activity a, boolean saveMode, File start, String name, OpenListener ol, SaveListener sl,
-                        Runnable systemPicker, Runnable cloudMenu, boolean animate) {
+    private FileBrowser(Activity a, boolean saveMode, File start, File current, String name, OpenListener ol,
+                        SaveListener sl, Runnable systemPicker, Runnable cloudMenu, boolean animate) {
+        this.current = current;
         this.act = a;
         this.systemPicker = systemPicker;
         this.cloudMenu = cloudMenu;
@@ -769,7 +777,7 @@ final class FileBrowser {
         File here = dir;
         hideKeyboard();
         dialog.dismiss();
-        new FileBrowser(act, false, here, null, openListener, null, systemPicker, cloudMenu, false).show();
+        new FileBrowser(act, false, here, current, null, openListener, null, systemPicker, cloudMenu, false).show();
     }
 
     /** Tab đang đứng: chữ xanh ngọc đậm. Workspace sáng khi đường dẫn nằm trong Documents/TextEditWorkspace. */
@@ -847,8 +855,19 @@ final class FileBrowser {
                 entries.addAll(list);
                 if (!multiMode) selected.clear(); // "Chọn nhiều" giữ lựa chọn khi đi qua các thư mục
                 clearSearchText();               // sang thư mục khác thì bỏ bộ lọc cũ
+                LocalFiles.rememberDir(act, d);  // lần sau mở file sẽ bắt đầu ở đây nếu không có tệp nào đang mở
                 refreshAll();
-                listView.setSelection(0);
+                int at = -1;
+                if (current != null) {
+                    for (int i = 0; i < shown.size(); i++) {
+                        if (shown.get(i).file.equals(current)) {
+                            at = i;
+                            break;
+                        }
+                    }
+                }
+                if (at >= 0) listView.setSelectionFromTop(at, dp(72)); // tệp đang mở nằm gần đầu danh sách
+                else listView.setSelection(0);
             }
         });
     }
@@ -1318,7 +1337,10 @@ final class FileBrowser {
             h.row.setBackgroundColor(sel ? 0x33009688 : Color.TRANSPARENT);
             h.check.setVisibility(sel ? View.VISIBLE : View.GONE);
             h.name.setText(e.name);
-            h.name.setTextColor(fg);
+            boolean isCur = current != null && !e.dir && e.file.equals(current);
+            if (isCur && !sel) h.row.setBackgroundColor(0x1F009688); // tệp đang mở: nền xanh ngọc nhạt
+            h.name.setTextColor(isCur ? TEAL : fg);
+            h.name.setTypeface(isCur ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
             if (e.dir) {
                 h.icon.setImageResource(R.drawable.ic_dir_qe);
                 h.icon.clearColorFilter();

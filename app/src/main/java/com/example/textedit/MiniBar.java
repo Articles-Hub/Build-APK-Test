@@ -22,10 +22,15 @@ final class MiniBar {
     static final char TEXT = 't', ACTION = 'a', SEP = 's';
 
     static final String TAB = "TAB", UNTAB = "UNTAB", PASTE = "PASTE", COPY = "COPY", UNDO = "UNDO", REDO = "REDO",
-            FIND = "FIND", RUN = "RUN", SAVE = "SAVE", OPEN = "OPEN", LEFT = "LEFT", RIGHT = "RIGHT", CLOSE = "CLOSE";
+            FIND = "FIND", RUN = "RUN", SAVE = "SAVE", OPEN = "OPEN", LEFT = "LEFT", RIGHT = "RIGHT", CLOSE = "CLOSE",
+            INDENT = "INDENT", OUTDENT = "OUTDENT";
 
-    /** Các hành động có thể gán cho một nút. */
-    static final String[] ACTIONS = {TAB, UNTAB, PASTE, COPY, UNDO, REDO, FIND, RUN, SAVE, OPEN, LEFT, RIGHT, CLOSE};
+    /**
+     * Các hành động có thể gán cho một nút. TAB / UNTAB là phím Tab (chèn Tab tại con trỏ); INDENT / OUTDENT là
+     * Thụt vào / Thụt ra cả dòng đang đứng hoặc các dòng đang chọn (kể cả dòng trống), giống menu nổi khi chạm giữ.
+     */
+    static final String[] ACTIONS = {INDENT, OUTDENT, TAB, UNTAB, PASTE, COPY, UNDO, REDO, FIND, RUN, SAVE, OPEN, LEFT,
+            RIGHT, CLOSE};
 
     static final String ICON_RES = "res:";
     static final String ICON_FILE = "file:";
@@ -71,8 +76,10 @@ final class MiniBar {
 
     /** Tên drawable mặc định của một hành động (không có thì rỗng). */
     static String defaultIcon(String action) {
-        if (TAB.equals(action)) return "ic_indent";
-        if (UNTAB.equals(action)) return "ic_outdent";
+        if (TAB.equals(action)) return "ic_tab_key";
+        if (UNTAB.equals(action)) return "ic_untab_key";
+        if (INDENT.equals(action)) return "ic_indent";
+        if (OUTDENT.equals(action)) return "ic_outdent";
         if (PASTE.equals(action)) return "ic_paste";
         if (COPY.equals(action)) return "ic_copy";
         if (UNDO.equals(action)) return "ic_undo";
@@ -111,14 +118,12 @@ final class MiniBar {
     }
 
     /**
-     * Bố cục mặc định giống QuickEdit gốc: 11 nút hành động (Mở, Dán, Chép, Lùi, Tiến, Tìm, ← Trái, Lưu, → Phải, Chạy,
-     * ✕ Đóng), vạch ngăn, rồi Tab / Lùi Tab nối liền cụm ký hiệu đầu tiên và 3 cụm ký hiệu nữa.
+     * Bố cục mặc định giống QuickEdit gốc: các nút hành động (Mở, Dán, Chép, Lùi, Tiến, Tìm, ← Trái, Lưu, → Phải, rồi
+     * Thụt vào / Thụt ra, Chạy, ✕ Đóng), vạch ngăn, rồi Tab / Lùi Tab nối liền cụm ký hiệu đầu tiên và 3 cụm ký hiệu nữa.
      */
     static List<Item> defaults() {
         ArrayList<Item> l = new ArrayList<>();
-        for (String a : new String[]{OPEN, PASTE, COPY, UNDO, REDO, FIND, LEFT, SAVE, RIGHT, RUN, CLOSE}) {
-            l.add(action(a));
-        }
+        for (String a : STANDARD) l.add(action(a));
         l.add(sep());
         l.add(action(TAB));
         l.add(action(UNTAB));
@@ -136,8 +141,8 @@ final class MiniBar {
 
     // ---------- 11 nút chức năng chuẩn (Cài đặt → Thanh công cụ Mini) ----------
 
-    /** 11 nút của QuickEdit gốc theo thứ tự mặc định; màn hình tùy chỉnh chỉ đổi chỗ / ẩn / hiện các nút này. */
-    static final String[] STANDARD = {OPEN, PASTE, COPY, UNDO, REDO, FIND, LEFT, SAVE, RIGHT, RUN, CLOSE};
+    /** 11 nút của QuickEdit gốc + Thụt vào / Thụt ra theo thứ tự mặc định; màn hình tùy chỉnh chỉ đổi chỗ / ẩn / hiện. */
+    static final String[] STANDARD = {OPEN, PASTE, COPY, UNDO, REDO, FIND, LEFT, SAVE, RIGHT, INDENT, OUTDENT, RUN, CLOSE};
 
     static boolean isStandardCode(String code) {
         for (String s : STANDARD) if (s.equals(code)) return true;
@@ -272,9 +277,24 @@ final class MiniBar {
         return out.isEmpty() ? null : out;
     }
 
+    /** Bố cục mặc định của các bản trước (chưa có Thụt vào / Thụt ra trong nhóm nút chính). */
+    static List<Item> legacyDefaults() {
+        ArrayList<Item> l = new ArrayList<>();
+        for (String a : new String[]{OPEN, PASTE, COPY, UNDO, REDO, FIND, LEFT, SAVE, RIGHT, RUN, CLOSE}) {
+            l.add(action(a));
+        }
+        ArrayList<Item> rest = new ArrayList<>(defaults());
+        for (int i = 0; i < STANDARD.length; i++) rest.remove(0);
+        l.addAll(rest);
+        return l;
+    }
+
     static List<Item> load(SharedPreferences p) {
         List<Item> l = decode(p.getString(Prefs.MINIBAR, null));
-        return l != null ? l : defaults();
+        if (l == null) return defaults();
+        // Người dùng chưa tuỳ chỉnh (bố cục đã lưu y hệt mặc định cũ): dùng mặc định mới có Thụt vào / Thụt ra.
+        if (encode(l).equals(encode(legacyDefaults()))) return defaults();
+        return l;
     }
 
     static void save(SharedPreferences p, List<Item> items) {

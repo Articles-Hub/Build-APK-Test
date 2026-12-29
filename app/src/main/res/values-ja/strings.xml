@@ -384,4 +384,10 @@
     <string name="fb_multi">複数選択</string>
     <string name="fb_no_match">「%1$s」に一致するファイルがありません</string>
     <string name="fb_exists">「%1$s」は既に存在します</string>
+    <string name="loading_file">ファイルを読み込み中…</string>
+    <string name="about_tagline">軽量で高速な Android 用テキスト／コードエディタ</string>
+    <string name="about_btn_github">GitHub で開く</string>
+    <string name="about_btn_releases">リリースとダウンロード</string>
+    <string name="about_btn_issues">問題やアイデアを報告</string>
+    <string name="about_no_browser">ブラウザが見つかりません。次のリンクを手動で開いてください: %1$s</string>
 </resources>

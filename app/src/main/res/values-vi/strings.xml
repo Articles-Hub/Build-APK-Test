@@ -384,4 +384,10 @@
     <string name="fb_multi">Chọn nhiều</string>
     <string name="fb_no_match">Không có file nào khớp “%1$s”</string>
     <string name="fb_exists">“%1$s” đã tồn tại</string>
+    <string name="loading_file">Đang tải tệp…</string>
+    <string name="about_tagline">Trình soạn thảo văn bản và mã nhẹ, nhanh cho Android</string>
+    <string name="about_btn_github">Mở trên GitHub</string>
+    <string name="about_btn_releases">Bản phát hành và tải về</string>
+    <string name="about_btn_issues">Báo lỗi hoặc góp ý</string>
+    <string name="about_no_browser">Không tìm thấy trình duyệt. Hãy mở liên kết này thủ công: %1$s</string>
 </resources>

@@ -253,6 +253,10 @@ final class MiniBarSettingsDialog {
                 return act.getString(R.string.mbs_run);
             case MiniBar.CLOSE:
                 return act.getString(R.string.mbs_close);
+            case MiniBar.INDENT:
+                return act.getString(R.string.pp_indent);
+            case MiniBar.OUTDENT:
+                return act.getString(R.string.pp_outdent);
             default:
                 return code;
         }

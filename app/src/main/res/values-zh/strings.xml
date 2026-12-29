@@ -384,4 +384,10 @@
     <string name="fb_multi">多选</string>
     <string name="fb_no_match">没有与“%1$s”匹配的文件</string>
     <string name="fb_exists">“%1$s”已存在</string>
+    <string name="loading_file">正在加载文件…</string>
+    <string name="about_tagline">轻巧快速的 Android 文本与代码编辑器</string>
+    <string name="about_btn_github">在 GitHub 上打开</string>
+    <string name="about_btn_releases">发布版本与下载</string>
+    <string name="about_btn_issues">反馈问题或建议</string>
+    <string name="about_no_browser">未找到浏览器。请手动打开此链接：%1$s</string>
 </resources>

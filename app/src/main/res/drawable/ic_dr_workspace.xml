@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icon gốc do dự án vẽ: ô bo góc + hình trắng, không dùng logo hay hình đại diện của dịch vụ nào. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFF9A825"
+        android:pathData="M6,0 h12 a6,6 0 0 1 6,6 v12 a6,6 0 0 1 -6,6 h-12 a6,6 0 0 1 -6,-6 v-12 a6,6 0 0 1 6,-6 z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,4.2 L14.06,9.57 L19.8,9.87 L15.33,13.48 L16.82,19.03 L12,15.9 L7.18,19.03 L8.67,13.48 L4.2,9.87 L9.94,9.57 z" />
+</vector>

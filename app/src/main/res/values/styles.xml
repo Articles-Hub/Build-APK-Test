@@ -30,6 +30,12 @@
         <item name="android:windowExitAnimation">@anim/fb_drawer_out</item>
     </style>
 
+    <!-- Trang Giới thiệu / Hướng dẫn: hiện dần + nhích lên -->
+    <style name="AboutAnim" parent="android:Animation">
+        <item name="android:windowEnterAnimation">@anim/about_in</item>
+        <item name="android:windowExitAnimation">@anim/about_out</item>
+    </style>
+
     <!-- Không hiệu ứng cửa sổ (khi đổi qua lại giữa ngăn kéo và toàn màn hình) -->
     <style name="FbNoAnim" parent="android:Animation">
         <item name="android:windowEnterAnimation">@null</item>

@@ -38,6 +38,8 @@ public class LineNumberEditText extends EditText {
     private int digits = 2;
     private int gutterColor = 0xFFF2F2F2;
     private int basePadLeft;
+    private int basePadBottom;
+    private int bottomInset;
     private Paint paint;
     private float density = 1f;
     private Listener listener;
@@ -139,6 +141,7 @@ public class LineNumberEditText extends EditText {
         paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         density = getResources().getDisplayMetrics().density;
         basePadLeft = getPaddingLeft();
+        basePadBottom = getPaddingBottom();
         setSaveEnabled(false); // tránh nhét cả file lớn vào Bundle khi Activity bị dừng
         setVerticalScrollBarEnabled(false); // đã có thanh cuộn nhanh riêng
         bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -262,6 +265,61 @@ public class LineNumberEditText extends EditText {
             setPadding(left, getPaddingTop(), getPaddingRight(), getPaddingBottom());
         }
         invalidate();
+    }
+
+    /**
+     * Chừa thêm chỗ ở đáy (px) khi có thanh nổi (thanh lỗi) đè lên ô; 0 = chỉ còn đệm gốc. TextView luôn cắt chữ tại
+     * mép đệm đáy (trừ khi đang cuộn tới cuối) nên đệm gốc phải nhỏ, nếu không sẽ có một dải trống ở đáy ô — nhất là khi
+     * bàn phím hiện lên làm ô thấp lại.
+     */
+    void setBottomInset(int px) {
+        px = Math.max(0, px);
+        if (px == bottomInset) return;
+        bottomInset = px;
+        setPadding(getPaddingLeft(), getPaddingTop(), getPaddingRight(), basePadBottom + px);
+    }
+
+    /**
+     * Ô đổi chiều cao (bàn phím hiện / ẩn, thanh lỗi, xoay màn hình): ô thấp lại mà con trỏ đang nhìn thấy thì cuộn tối
+     * thiểu để con trỏ không bị che; ô cao lên thì kéo vị trí cuộn về trong giới hạn, không để lại khoảng trống dưới
+     * dòng cuối.
+     */
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        if (flinger == null || oldh <= 0 || h <= 0 || h == oldh) return;
+        final Layout layout = getLayout();
+        if (layout == null) return;
+        if (h < oldh && isFocused()) {
+            int sel = getSelectionEnd();
+            if (sel >= 0 && sel <= layout.getText().length()) {
+                int line = layout.getLineForOffset(sel);
+                int top = layout.getLineTop(line);
+                int bottom = layout.getLineBottom(line);
+                int pad = getCompoundPaddingTop() + getCompoundPaddingBottom();
+                int sy = getScrollY();
+                boolean wasVisible = top >= sy && bottom <= sy + (oldh - pad);
+                boolean nowVisible = top >= sy && bottom <= sy + (h - pad);
+                if (wasVisible && !nowVisible) {
+                    final int caret = sel;
+                    post(new Runnable() {
+                        @Override
+                        public void run() {
+                            if (getLayout() != null && caret <= length()) bringPointIntoView(caret);
+                        }
+                    });
+                }
+            }
+        } else if (h > oldh) {
+            post(new Runnable() {
+                @Override
+                public void run() {
+                    if (getLayout() == null) return;
+                    int max = maxScroll();
+                    if (getScrollY() > max) scrollTo(getScrollX(), max);
+                }
+            });
+        }
     }
 
     // ---------- chỉ mục dòng ----------

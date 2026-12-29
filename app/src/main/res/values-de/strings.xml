@@ -384,4 +384,10 @@
     <string name="fb_multi">Mehrere wählen</string>
     <string name="fb_no_match">Keine Datei passt zu „%1$s“</string>
     <string name="fb_exists">„%1$s“ existiert bereits</string>
+    <string name="loading_file">Datei wird geladen …</string>
+    <string name="about_tagline">Ein leichter, schneller Text- und Code-Editor für Android</string>
+    <string name="about_btn_github">Auf GitHub öffnen</string>
+    <string name="about_btn_releases">Versionen und Downloads</string>
+    <string name="about_btn_issues">Problem oder Idee melden</string>
+    <string name="about_no_browser">Kein Browser gefunden. Öffne diesen Link manuell: %1$s</string>
 </resources>

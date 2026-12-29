@@ -384,4 +384,10 @@
     <string name="fb_multi">여러 개 선택</string>
     <string name="fb_no_match">“%1$s”와 일치하는 파일이 없습니다</string>
     <string name="fb_exists">“%1$s” 항목이 이미 있습니다</string>
+    <string name="loading_file">파일 불러오는 중…</string>
+    <string name="about_tagline">가볍고 빠른 Android용 텍스트·코드 편집기</string>
+    <string name="about_btn_github">GitHub에서 열기</string>
+    <string name="about_btn_releases">릴리스 및 다운로드</string>
+    <string name="about_btn_issues">문제 또는 아이디어 제보</string>
+    <string name="about_no_browser">브라우저를 찾을 수 없습니다. 이 링크를 직접 여세요: %1$s</string>
 </resources>
