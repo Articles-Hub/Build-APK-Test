@@ -19,7 +19,8 @@ public class UpdateReceiver extends BroadcastReceiver {
                 confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 c.startActivity(confirm);
             }
-        } else if (status != PackageInstaller.STATUS_SUCCESS) {
+        } else if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_FAILURE_ABORTED) {
+            // STATUS_FAILURE_ABORTED = người dùng tự bấm Hủy ở hộp xác nhận của hệ thống: không báo lỗi (lần vào app sau sẽ hỏi lại).
             String m = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
             Toast.makeText(c, c.getString(R.string.upd_failed, m == null ? String.valueOf(status) : m),
                     Toast.LENGTH_LONG).show();

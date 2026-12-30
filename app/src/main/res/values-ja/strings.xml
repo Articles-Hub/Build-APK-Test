@@ -390,4 +390,14 @@
     <string name="about_btn_releases">リリースとダウンロード</string>
     <string name="about_btn_issues">問題やアイデアを報告</string>
     <string name="about_no_browser">ブラウザが見つかりません。次のリンクを手動で開いてください: %1$s</string>
+    <string name="upd_auto_title">新しいバージョンがあります</string>
+    <string name="upd_auto_msg">TextEdit %1$s が利用できます（現在 %2$s）。\n\n「更新」をタップすると、アプリが新版をダウンロードして現在のバージョンにその場で上書きインストールします。タブ・下書き・設定はそのまま残ります。インストール完了後は TextEdit を終了して開き直してください。\n\n「あとで」をタップすると、次に開いたときにもう一度確認します。</string>
+    <string name="upd_auto_left">この後のリマインド残り回数: %1$d</string>
+    <string name="upd_auto_last">このバージョンについての最後のリマインドです。その後も「このアプリについて」から更新できます。</string>
+    <string name="upd_later">あとで</string>
+    <string name="upd_dl_title">%1$s をダウンロード中</string>
+    <string name="upd_dl_detail">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="upd_installing">ダウンロードが完了しました。システムの確認画面が出たらインストールを承認してください。完了後、TextEdit を終了して開き直すと新しいバージョンを使えます。</string>
+    <string name="set_update_auto">起動時に更新を確認</string>
+    <string name="dsc_update_auto">新しいバージョンがあると、アプリを開いたときに更新するか確認します。「あとで」を選ぶと次回また確認します（1 バージョンにつき最大 10 回）。</string>
 </resources>

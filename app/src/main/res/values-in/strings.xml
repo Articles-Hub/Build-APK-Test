@@ -390,4 +390,14 @@
     <string name="about_btn_releases">Rilis dan unduhan</string>
     <string name="about_btn_issues">Laporkan masalah atau ide</string>
     <string name="about_no_browser">Browser tidak ditemukan. Buka tautan ini secara manual: %1$s</string>
+    <string name="upd_auto_title">Versi baru tersedia</string>
+    <string name="upd_auto_msg">TextEdit %1$s tersedia (Anda memakai %2$s).\n\nKetuk Perbarui: aplikasi mengunduhnya dan memasangnya di atas versi saat ini di tempat. Tab, draf, dan pengaturan Anda tetap ada. Setelah pemasangan selesai, tutup TextEdit lalu buka lagi.\n\nKetuk Nanti: TextEdit akan bertanya lagi saat Anda membukanya berikutnya.</string>
+    <string name="upd_auto_left">Pengingat tersisa setelah ini: %1$d.</string>
+    <string name="upd_auto_last">Ini pengingat terakhir untuk versi ini. Anda tetap bisa memperbarui lewat Tentang.</string>
+    <string name="upd_later">Nanti</string>
+    <string name="upd_dl_title">Mengunduh %1$s</string>
+    <string name="upd_dl_detail">%1$d%%  ·  %2$s dari %3$s MB</string>
+    <string name="upd_installing">Unduhan selesai. Konfirmasikan pemasangan di jendela sistem jika muncul. Setelah selesai, tutup TextEdit lalu buka lagi untuk memakai versi baru.</string>
+    <string name="set_update_auto">Periksa pembaruan saat dibuka</string>
+    <string name="dsc_update_auto">Saat ada versi baru, tanya untuk memperbarui begitu aplikasi dibuka. “Nanti” akan bertanya lagi lain kali, hingga 10 kali per versi.</string>
 </resources>

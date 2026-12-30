@@ -390,4 +390,14 @@
     <string name="about_btn_releases">Releases and downloads</string>
     <string name="about_btn_issues">Report a problem or idea</string>
     <string name="about_no_browser">No browser found. Open this link by hand: %1$s</string>
+    <string name="upd_auto_title">New version available</string>
+    <string name="upd_auto_msg">TextEdit %1$s is available (you have %2$s).\n\nTap Update: the app downloads it and installs it over the current version right here. Your tabs, drafts and settings are kept. When the install finishes, close TextEdit and open it again.\n\nTap Later: TextEdit will ask again the next time you open it.</string>
+    <string name="upd_auto_left">Reminders left after this one: %1$d.</string>
+    <string name="upd_auto_last">This is the last reminder for this version. You can still update later from About.</string>
+    <string name="upd_later">Later</string>
+    <string name="upd_dl_title">Downloading %1$s</string>
+    <string name="upd_dl_detail">%1$d%%  ·  %2$s of %3$s MB</string>
+    <string name="upd_installing">Download finished. Confirm the install in the system window if it appears. When it is done, close TextEdit and open it again to use the new version.</string>
+    <string name="set_update_auto">Check for updates on start</string>
+    <string name="dsc_update_auto">When a new version is out, ask to update as soon as you open the app. “Later” asks again next time, up to 10 times per version.</string>
 </resources>

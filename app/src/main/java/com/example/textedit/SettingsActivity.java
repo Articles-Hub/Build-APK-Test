@@ -177,6 +177,7 @@ public class SettingsActivity extends Activity {
         toggle(R.string.set_root, R.string.dsc_root, Prefs.ROOT, false);
         row(R.string.set_compiler_url, p.getString(Prefs.COMPILER_URL, Prefs.DEFAULT_COMPILER) + "\n"
                 + getString(R.string.dsc_compiler), 0, v -> pickCompiler());
+        toggle(R.string.set_update_auto, R.string.dsc_update_auto, Prefs.UPD_AUTO, true);
         row(R.string.set_update, getString(R.string.upd_version, Updater.versionName(this)), 0,
                 v -> Updater.check(this));
     }

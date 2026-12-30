@@ -56,6 +56,10 @@ final class Prefs {
     static final String BACK_UNDO = "back_undo";        // phím Back của điện thoại = Hoàn tác (mặc định tắt)
     static final String TEXT_ONLY = "fb_text_only";     // chỉ hiện tệp văn bản/mã nguồn, ẩn thư mục rác (mặc định bật)
     static final String FB_MINI = "fb_mini";            // hộp thoại Mở file dạng ngăn kéo trượt gọn bên phải (mặc định bật)
+    static final String UPD_AUTO = "upd_auto";          // tự kiểm tra bản mới khi vào app (mặc định bật)
+    static final String UPD_DEC_FOR = "upd_dec_for";    // số hiệu bản đang đếm các lần "Để sau"
+    static final String UPD_DEC_N = "upd_dec_n";        // đã "Để sau" bản đó bao nhiêu lần
+    static final String UPD_LAST = "upd_last";          // lần kiểm tra tự động gần nhất (mili giây)
 
     static final int DEFAULT_FONT_SIZE = 14;
     static final int DEFAULT_SPACING = 12;              // 1.2x

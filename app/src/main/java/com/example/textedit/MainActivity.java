@@ -344,6 +344,19 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        // Vào app (hoặc quay lại từ app khác): kiểm tra ngầm bản mới; quy tắc hỏi lại / thôi hỏi nằm trong UpdatePolicy.
+        Updater.autoCheck(this);
+    }
+
+    /** Ghi phiên làm việc ngay và chờ ghi xong — Updater gọi trước khi hệ thống cài đè app (app bị tắt ngay sau đó). */
+    void flushSession() {
+        saveSession();
+        Session.flush(2500);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         if (!cfgAtCreate.equals(Prefs.configKey(this))) {

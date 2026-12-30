@@ -390,4 +390,14 @@
     <string name="about_btn_releases">Versionen und Downloads</string>
     <string name="about_btn_issues">Problem oder Idee melden</string>
     <string name="about_no_browser">Kein Browser gefunden. Öffne diesen Link manuell: %1$s</string>
+    <string name="upd_auto_title">Neue Version verfügbar</string>
+    <string name="upd_auto_msg">TextEdit %1$s ist verfügbar (installiert: %2$s).\n\nTippe auf Aktualisieren: Die App lädt die neue Version herunter und installiert sie direkt über die aktuelle. Tabs, Entwürfe und Einstellungen bleiben erhalten. Schließe TextEdit nach der Installation und öffne es erneut.\n\nTippe auf Später: TextEdit fragt beim nächsten Öffnen erneut.</string>
+    <string name="upd_auto_left">Verbleibende Erinnerungen nach dieser: %1$d.</string>
+    <string name="upd_auto_last">Das ist die letzte Erinnerung für diese Version. Du kannst später weiterhin unter „Info“ aktualisieren.</string>
+    <string name="upd_later">Später</string>
+    <string name="upd_dl_title">%1$s wird heruntergeladen</string>
+    <string name="upd_dl_detail">%1$d%%  ·  %2$s von %3$s MB</string>
+    <string name="upd_installing">Download abgeschlossen. Bestätige die Installation im Systemfenster, falls es erscheint. Schließe TextEdit danach und öffne es erneut, um die neue Version zu nutzen.</string>
+    <string name="set_update_auto">Beim Start nach Updates suchen</string>
+    <string name="dsc_update_auto">Sobald eine neue Version erscheint, wird beim Öffnen der App zum Aktualisieren gefragt. „Später“ fragt beim nächsten Mal erneut, höchstens 10-mal pro Version.</string>
 </resources>

@@ -390,4 +390,14 @@
     <string name="about_btn_releases">Релизы и загрузки</string>
     <string name="about_btn_issues">Сообщить о проблеме или идее</string>
     <string name="about_no_browser">Браузер не найден. Откройте ссылку вручную: %1$s</string>
+    <string name="upd_auto_title">Доступна новая версия</string>
+    <string name="upd_auto_msg">Доступен TextEdit %1$s (у вас %2$s).\n\nНажмите «Обновить»: приложение скачает новую версию и установит её поверх текущей прямо на месте. Вкладки, черновики и настройки сохранятся. После установки закройте TextEdit и откройте его снова.\n\nНажмите «Позже»: TextEdit спросит снова при следующем запуске.</string>
+    <string name="upd_auto_left">Осталось напоминаний после этого: %1$d.</string>
+    <string name="upd_auto_last">Это последнее напоминание для этой версии. Обновиться можно будет и позже в разделе «О программе».</string>
+    <string name="upd_later">Позже</string>
+    <string name="upd_dl_title">Загрузка %1$s</string>
+    <string name="upd_dl_detail">%1$d%%  ·  %2$s из %3$s МБ</string>
+    <string name="upd_installing">Загрузка завершена. Если появится системное окно, подтвердите установку. Когда она закончится, закройте TextEdit и откройте снова, чтобы пользоваться новой версией.</string>
+    <string name="set_update_auto">Проверять обновления при запуске</string>
+    <string name="dsc_update_auto">Когда выходит новая версия, при открытии приложения предлагает обновиться. «Позже» — спросит снова в следующий раз, до 10 раз для каждой версии.</string>
 </resources>

@@ -390,4 +390,14 @@
     <string name="about_btn_releases">发布版本与下载</string>
     <string name="about_btn_issues">反馈问题或建议</string>
     <string name="about_no_browser">未找到浏览器。请手动打开此链接：%1$s</string>
+    <string name="upd_auto_title">有新版本</string>
+    <string name="upd_auto_msg">TextEdit %1$s 已发布（当前 %2$s）。\n\n点按“更新”：应用会下载新版本并就地覆盖安装，标签页、草稿和设置都会保留。安装完成后，请退出 TextEdit 再重新打开。\n\n点按“稍后”：下次打开应用时会再次询问。</string>
+    <string name="upd_auto_left">此次之后还会提醒：%1$d 次。</string>
+    <string name="upd_auto_last">这是此版本的最后一次提醒。之后仍可在“关于”中更新。</string>
+    <string name="upd_later">稍后</string>
+    <string name="upd_dl_title">正在下载 %1$s</string>
+    <string name="upd_dl_detail">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="upd_installing">下载完成。如果系统弹出窗口，请确认安装。完成后请退出 TextEdit 并重新打开，即可使用新版本。</string>
+    <string name="set_update_auto">启动时检查更新</string>
+    <string name="dsc_update_auto">有新版本时，打开应用就会询问是否更新。选择“稍后”则下次再问，每个版本最多 10 次。</string>
 </resources>

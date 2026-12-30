@@ -390,4 +390,14 @@
     <string name="about_btn_releases">รุ่นที่เผยแพร่และดาวน์โหลด</string>
     <string name="about_btn_issues">แจ้งปัญหาหรือเสนอไอเดีย</string>
     <string name="about_no_browser">ไม่พบเบราว์เซอร์ โปรดเปิดลิงก์นี้ด้วยตนเอง: %1$s</string>
+    <string name="upd_auto_title">มีเวอร์ชันใหม่</string>
+    <string name="upd_auto_msg">มี TextEdit %1$s พร้อมใช้งาน (คุณใช้ %2$s)\n\nแตะ อัปเดต: แอปจะดาวน์โหลดและติดตั้งทับเวอร์ชันปัจจุบันให้ทันที แท็บ ฉบับร่าง และการตั้งค่าจะยังอยู่ครบ เมื่อติดตั้งเสร็จ ให้ปิด TextEdit แล้วเปิดใหม่\n\nแตะ ไว้ทีหลัง: TextEdit จะถามอีกครั้งเมื่อคุณเปิดแอปครั้งต่อไป</string>
+    <string name="upd_auto_left">เหลือการเตือนหลังจากครั้งนี้: %1$d ครั้ง</string>
+    <string name="upd_auto_last">นี่คือการเตือนครั้งสุดท้ายสำหรับเวอร์ชันนี้ คุณยังอัปเดตได้ภายหลังที่ เกี่ยวกับ</string>
+    <string name="upd_later">ไว้ทีหลัง</string>
+    <string name="upd_dl_title">กำลังดาวน์โหลด %1$s</string>
+    <string name="upd_dl_detail">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="upd_installing">ดาวน์โหลดเสร็จแล้ว หากมีหน้าต่างของระบบขึ้นมา ให้ยืนยันการติดตั้ง เมื่อเสร็จแล้วให้ปิด TextEdit แล้วเปิดใหม่เพื่อใช้เวอร์ชันใหม่</string>
+    <string name="set_update_auto">ตรวจสอบอัปเดตเมื่อเปิดแอป</string>
+    <string name="dsc_update_auto">เมื่อมีเวอร์ชันใหม่ จะถามให้อัปเดตทันทีที่เปิดแอป ถ้าเลือก “ไว้ทีหลัง” จะถามอีกครั้งในครั้งถัดไป สูงสุด 10 ครั้งต่อเวอร์ชัน</string>
 </resources>

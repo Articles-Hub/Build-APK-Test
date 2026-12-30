@@ -390,4 +390,14 @@
     <string name="about_btn_releases">Bản phát hành và tải về</string>
     <string name="about_btn_issues">Báo lỗi hoặc góp ý</string>
     <string name="about_no_browser">Không tìm thấy trình duyệt. Hãy mở liên kết này thủ công: %1$s</string>
+    <string name="upd_auto_title">Có bản cập nhật mới</string>
+    <string name="upd_auto_msg">TextEdit %1$s đã có (bạn đang dùng %2$s).\n\nBấm Cập nhật: app tự tải và cài đè lên bản hiện tại ngay tại chỗ. Thẻ, bản nháp và cài đặt được giữ nguyên. Cài xong, hãy thoát TextEdit rồi mở lại.\n\nBấm Để sau: TextEdit sẽ hỏi lại mỗi lần bạn vào app.</string>
+    <string name="upd_auto_left">Số lần nhắc còn lại sau lần này: %1$d.</string>
+    <string name="upd_auto_last">Đây là lần nhắc cuối cho bản này. Sau đó bạn vẫn cập nhật được trong mục Giới thiệu.</string>
+    <string name="upd_later">Để sau</string>
+    <string name="upd_dl_title">Đang tải %1$s</string>
+    <string name="upd_dl_detail">%1$d%%  ·  %2$s / %3$s MB</string>
+    <string name="upd_installing">Đã tải xong. Nếu hệ thống hiện hộp xác nhận cài đặt thì bấm Cài đặt. Xong, hãy thoát TextEdit rồi mở lại để dùng bản mới.</string>
+    <string name="set_update_auto">Tự kiểm tra bản mới khi mở app</string>
+    <string name="dsc_update_auto">Có bản mới là hỏi cập nhật ngay khi mở app. “Để sau” thì lần mở sau hỏi lại, tối đa 10 lần cho mỗi bản.</string>
 </resources>
