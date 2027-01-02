@@ -476,6 +476,7 @@ public class MainActivity extends Activity {
         pm.getMenu().add(0, 2, 1, R.string.action_open);
         pm.getMenu().add(0, 3, 2, R.string.action_save);
         pm.getMenu().add(0, 4, 3, R.string.action_save_as);
+        pm.getMenu().add(0, 5, 4, R.string.action_bot_update);
         pm.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
             public boolean onMenuItemClick(MenuItem it) {
@@ -488,6 +489,9 @@ public class MainActivity extends Activity {
                         break;
                     case 3:
                         save();
+                        break;
+                    case 5:
+                        updateRepository();
                         break;
                     default:
                         saveAs();
@@ -2582,8 +2586,66 @@ public class MainActivity extends Activity {
         if (d.backend == null) {
             saveAs();
         } else {
-            doSave(d, d.backend, null);
+            saveAskingBot(d, d.backend);
         }
+    }
+
+    /**
+     * Lưu; nếu tệp nằm trong thư mục đã kết nối với GitHub/GitLab (và đang bật "hỏi khi lưu") thì hỏi trước:
+     * Lưu và cập nhật / Chỉ lưu / Huỷ. Chọn cập nhật thì sau khi lưu xong con bot tự đẩy đúng tệp này lên repo.
+     */
+    private void saveAskingBot(final Doc d, final Backend b) {
+        final File f = b instanceof Backends.Local ? ((Backends.Local) b).file : null;
+        final GitLink link = f == null ? null : GitLinks.askFor(this, f);
+        if (link == null) {
+            doSave(d, b, null);
+            return;
+        }
+        GitBotDialog.askOnSave(this, link, f.getName(), new GitBotDialog.Choice() {
+            @Override
+            public void save(boolean update) {
+                if (!update) {
+                    doSave(d, b, null);
+                    return;
+                }
+                final String rel = GitChangesDialog.relativeTo(link, f);
+                doSave(d, b, null, false, new Runnable() {
+                    @Override
+                    public void run() {
+                        if (!isDestroyed()) GitChangesDialog.show(MainActivity.this, link, rel, true, null);
+                    }
+                });
+            }
+        });
+    }
+
+    /** Thư mục gợi ý khi kết nối repo: thư mục của tệp đang sửa, không có thì Workspace. */
+    private File botDefaultDir() {
+        File here = LocalFiles.dirOf(activeFile());
+        return here != null ? here : LocalFiles.workspace();
+    }
+
+    /** Mở màn hình con bot GitHub / GitLab (ngăn kéo, trang hướng dẫn, trình kết nối đều vào đây). */
+    void openBot() {
+        withStorageAccess(new Runnable() {
+            @Override
+            public void run() {
+                GitBotDialog.show(MainActivity.this, botDefaultDir());
+            }
+        });
+    }
+
+    /** Menu Tệp → "Cập nhật repo": quét thư mục của tệp đang sửa nếu đã kết nối, không thì mở màn hình bot. */
+    private void updateRepository() {
+        withStorageAccess(new Runnable() {
+            @Override
+            public void run() {
+                File f = activeFile();
+                GitLink link = f == null ? null : GitLinks.forFile(MainActivity.this, f);
+                if (link != null) GitChangesDialog.show(MainActivity.this, link, null, false, null);
+                else GitBotDialog.show(MainActivity.this, botDefaultDir());
+            }
+        });
     }
 
     private void doSave(final Doc d, final Backend b, String message) {
@@ -2703,7 +2765,7 @@ public class MainActivity extends Activity {
                         new FileBrowser.SaveListener() {
                             @Override
                             public void onSave(File f) {
-                                doSave(cur(), new Backends.Local(f), null);
+                                saveAskingBot(cur(), new Backends.Local(f));
                             }
                         }, new Runnable() {
                             @Override
@@ -3617,6 +3679,12 @@ public class MainActivity extends Activity {
         drawerItem(R.drawable.ic_dr_sftp, getString(R.string.drawer_sftp), fg, server(2));
         drawerItem(R.drawable.ic_dr_github, getString(R.string.drawer_github), fg, server(3));
         drawerItem(R.drawable.ic_dr_gitlab, getString(R.string.drawer_gitlab), fg, server(4));
+        drawerItem(R.drawable.ic_dr_bot, getString(R.string.drawer_bot), fg, new Runnable() {
+            @Override
+            public void run() {
+                openBot();
+            }
+        });
         drawerItem(R.drawable.ic_dr_drive, getString(R.string.drawer_drive), fg, cloud("com.google.android.apps.docs", R.string.drawer_drive));
         drawerItem(R.drawable.ic_dr_dropbox, getString(R.string.drawer_dropbox), fg, cloud("com.dropbox.android", R.string.drawer_dropbox));
         drawerItem(R.drawable.ic_dr_onedrive, getString(R.string.drawer_onedrive), fg, cloud("com.microsoft.skydrive", R.string.drawer_onedrive));
@@ -3629,6 +3697,12 @@ public class MainActivity extends Activity {
         drawerDivider();
 
         // Nhóm 4
+        drawerItem(R.drawable.ic_dr_guide, getString(R.string.drawer_guide), fg, new Runnable() {
+            @Override
+            public void run() {
+                GuideDialog.showList(MainActivity.this);
+            }
+        });
         drawerItem(R.drawable.ic_dr_settings, getString(R.string.action_settings), fg, new Runnable() {
             @Override
             public void run() {

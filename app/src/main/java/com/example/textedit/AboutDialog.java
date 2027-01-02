@@ -113,6 +113,13 @@ final class AboutDialog {
                         openUrl(REPO_URL + "/issues");
                     }
                 }));
+        rows.add(addRow(cards, R.drawable.ic_dr_guide, act.getString(R.string.drawer_guide),
+                act.getString(R.string.guide_sub), new Runnable() {
+                    @Override
+                    public void run() {
+                        GuideDialog.showList(act);
+                    }
+                }));
         rows.add(addRow(cards, R.drawable.ic_dr_drive, act.getString(R.string.set_update),
                 act.getString(R.string.upd_version, Updater.versionName(act)), new Runnable() {
                     @Override

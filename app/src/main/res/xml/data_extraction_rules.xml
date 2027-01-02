@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12+: cùng quy tắc cho sao lưu đám mây và chuyển máy — token GitHub/GitLab không rời khỏi điện thoại. -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="gitlinks.xml" />
+        <exclude domain="file" path="gitbot" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="gitlinks.xml" />
+        <exclude domain="file" path="gitbot" />
+    </device-transfer>
+</data-extraction-rules>

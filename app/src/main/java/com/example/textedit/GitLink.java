@@ -46,7 +46,7 @@ final class GitLink {
         return repo + " · " + branch;
     }
 
-    private static String canon(File f) {
+    static String canon(File f) {
         try {
             return f.getCanonicalPath();
         } catch (IOException e) {

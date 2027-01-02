@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6–11: sao lưu tự động KHÔNG kèm token GitHub/GitLab của con bot (gitlinks.xml) và sổ "đã đẩy gì" (files/gitbot). -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="gitlinks.xml" />
+    <exclude domain="file" path="gitbot" />
+</full-backup-content>
