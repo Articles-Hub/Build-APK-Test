@@ -18,6 +18,7 @@ final class GitUtil {
     static final String EMPTY_SHA = "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391";
 
     private static final char[] HEX = "0123456789abcdef".toCharArray();
+    private static final char[] UHEX = "0123456789ABCDEF".toCharArray();
     private static final char[] B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/".toCharArray();
 
     static String hex(byte[] b) {
@@ -100,7 +101,7 @@ final class GitUtil {
             if (safe) {
                 sb.append((char) c);
             } else {
-                sb.append('%').append(HEX[c >> 4]).append(HEX[c & 15]);
+                sb.append('%').append(UHEX[c >> 4]).append(UHEX[c & 15]);
             }
         }
         return sb.toString();
